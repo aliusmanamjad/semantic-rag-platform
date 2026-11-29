@@ -346,10 +346,10 @@
 **Gate status:** E1 is complete at its own gate. E2–E9 remain blocked by their separate decisions and are not authorized by this change.
 
 ## 2026-11-29 — Git configuration
-**Completed:** initialized a local Git repository on branch `main` and set `origin` to `https://github.com/aliusmanamjad/lda-AI`. `AUDIT_REPORT.md` now records the updated A1 evidence while preserving the original halted-state finding.
+**Completed:** initialized a local Git repository on branch `main`, set `origin` to `https://github.com/aliusmanamjad/lda-AI`, created baseline commit `491f316`, merged the remote initial README non-destructively as `1500ddc`, and pushed `main` to `origin`. `AUDIT_REPORT.md` records the updated A1 evidence while preserving the original halted-state finding.
 
-**Verification results:** `git remote -v` shows matching fetch/push URLs; `git check-ignore -v` confirms `.env`, `frontend/node_modules` and `backend/.venv` are ignored; `git status --porcelain=v1` shows only untracked project files. No files were staged.
+**Verification results:** `git remote -v` shows matching fetch/push URLs; `git check-ignore -v` confirms `.env`, `frontend/node_modules` and `backend/.venv` are ignored; `git diff --cached --check` and `git diff --exit-code` pass; `git ls-remote --heads origin` showed remote commit `4982d30` before the push, so a force-push was avoided. The remote README note was preserved in the project README, and `git push -u origin main` reported `4982d30..1500ddc`.
 
-**Known issue:** the local baseline commit is created by this task with author `aliusmanamjad <usman5534@gmail.com>`. No push was made because the remote may already contain history and requires a deliberate fetch/merge decision. Stage A can resume only after the pushed remote baseline is verified.
+**Known issue:** none for the Git baseline gate. Product expansion work E2–E9 remains blocked by its own decisions; no MVP, production-readiness or deployed-product claim is made.
 
-**Gate status:** Git remote configuration and the local baseline commit are complete; the remote push gate remains open pending inspection of the GitHub repository.
+**Gate status:** Git baseline is committed and pushed. Stage A may resume; no additional task is approved by this Git configuration change.

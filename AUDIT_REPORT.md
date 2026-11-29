@@ -28,6 +28,6 @@ The owner authorized initializing Git and supplied the remote URL. A local repos
 
 | ID | Status | Evidence |
 |---|---|---|
-| A1-01 | Locally resolved by this task; remote baseline still unverified | `git remote get-url origin` → `https://github.com/aliusmanamjad/lda-AI`; author identity set to `aliusmanamjad <usman5534@gmail.com>`; the baseline commit is created in this change. No push was made, so remote branch/HEAD are not yet evidence. |
+| A1-01 | Resolved | `git remote get-url origin` → `https://github.com/aliusmanamjad/lda-AI`; baseline `491f316` created with author `aliusmanamjad <usman5534@gmail.com>`; remote initial commit `4982d30` (2-line README) merged non-destructively as `1500ddc`; `git push -u origin main` advanced `4982d30..1500ddc`; local and `origin/main` now match with a clean tree. |
 
-`.env`, `.env.*` (except `.env.example`), `.venv/`, `node_modules/`, `.next/`, caches and runtime document data remain ignored by `.gitignore`. The baseline commit stages only files permitted by those rules and carries local author `aliusmanamjad <usman5534@gmail.com>`. No push was made; Stage A cannot resume until the remote baseline is fetched/verified.
+`.env`, `.env.*` (except `.env.example`), `.venv/`, `node_modules/`, `.next/`, caches and runtime document data remain ignored by `.gitignore`. The baseline stages only files permitted by those rules and carries local author `aliusmanamjad <usman5534@gmail.com>`. The remote initial README was preserved by merging its note into the project README rather than force-pushing. Stage A may resume from the verified remote baseline.
