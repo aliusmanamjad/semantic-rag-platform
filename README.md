@@ -96,3 +96,6 @@ UI types come from `docs/api/openapi.yaml` (provisional contract, D-020). After 
 See DEVELOPMENT_LOG.md. Work proceeds phase by phase with approval gates. The frontend-first plan is in `docs/FRONTEND_FIRST_PLAN.md`: F0–F5 are complete and F6/F7 remain deferred. Backend packages B0–B7 are implemented; B7 (grounded answers, SSE chat, persistence, public sessions and API keys) was accepted on 2026-11-29.
 
 D-052 live-chat end-to-end verification and D-036 refresh rotation/reuse detection were completed on 2026-11-29: mock-off Playwright verified authenticated and public SSE tokens/sources/errors, citations, conversation persistence and public-session isolation against the real FastAPI app using deterministic fixtures (3/3), and the browser now rotates httpOnly refresh cookies once on 401 for JSON and SSE. These close their gates; they are not MVP acceptance, and no subsequent task is approved yet. The project is **not yet MVP-complete**: website ingestion (D-034), dedicated queues, PyMuPDF licensing (D-018/OD-10), real-model calibration (OD-01/OD-02/OD-08), retention/performance decisions and F6/F7 remain open. No real-document quality claim is made.
+
+## Repository
+`lda-AI` is a private repository for AI-based services supporting LDA's internal application. This project is one component of that repository.
