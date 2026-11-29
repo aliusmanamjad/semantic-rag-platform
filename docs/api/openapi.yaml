@@ -1,0 +1,941 @@
+openapi: 3.1.0
+info:
+  title: Semantic RAG Platform API
+  version: 0.1.0
+  description: Provisional UI contract (D-020). Backend Phases 1-7 implement these paths.
+servers:
+  - url: /
+tags:
+  - { name: auth }
+  - { name: knowledge-bases }
+  - { name: documents }
+  - { name: duplicates }
+  - { name: admin }
+  - { name: conversations }
+  - { name: rag }
+  - { name: public }
+  - { name: api-clients }
+  - { name: ops }
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      requestBody: { $ref: "#/components/requestBodies/Register" }
+      responses:
+        "201": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      requestBody: { $ref: "#/components/requestBodies/Login" }
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      description: Rotates the httpOnly refresh cookie and returns the current user.
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      responses:
+        "204": { description: "Cookies cleared" }
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/knowledge-bases:
+    get:
+      tags: [knowledge-bases]
+      operationId: listKnowledgeBases
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/KnowledgeBase" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [knowledge-bases]
+      operationId: createKnowledgeBase
+      requestBody: { $ref: "#/components/requestBodies/KnowledgeBaseWrite" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeBase" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/knowledge-bases/{kb_id}:
+    parameters: [{ $ref: "#/components/parameters/KbId" }]
+    get:
+      tags: [knowledge-bases]
+      operationId: getKnowledgeBase
+      responses:
+        "200":
+          description: Detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeBase" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [knowledge-bases]
+      operationId: updateKnowledgeBase
+      requestBody: { $ref: "#/components/requestBodies/KnowledgeBaseWrite" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeBase" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [knowledge-bases]
+      operationId: deleteKnowledgeBase
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/documents:
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      parameters:
+        - { $ref: "#/components/parameters/KbIdQuery" }
+        - { $ref: "#/components/parameters/StatusQuery" }
+        - { $ref: "#/components/parameters/IncludeArchivedQuery" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentPage" }
+    post:
+      tags: [documents]
+      operationId: uploadDocument
+      requestBody: { $ref: "#/components/requestBodies/DocumentUpload" }
+      responses:
+        "202":
+          description: Accepted for processing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/inbox-scan:
+    post:
+      tags: [documents]
+      operationId: scanInbox
+      responses:
+        "202":
+          description: Scan enqueued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enqueued]
+                properties:
+                  enqueued: { type: integer, minimum: 0 }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/{doc_id}:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    get:
+      tags: [documents]
+      operationId: getDocument
+      responses:
+        "200":
+          description: Detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [documents]
+      operationId: archiveDocument
+      summary: Soft-delete a document; originals and versions are retained
+      responses:
+        "200":
+          description: Archived document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/documents/{doc_id}/versions:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    get:
+      tags: [documents]
+      operationId: listDocumentVersions
+      responses:
+        "200":
+          description: Versions
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DocumentVersion" } }
+  /api/v1/documents/{doc_id}/jobs:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    get:
+      tags: [documents]
+      operationId: listDocumentJobs
+      responses:
+        "200":
+          description: Jobs
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ProcessingJob" } }
+  /api/v1/documents/{doc_id}/reprocess:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    post:
+      tags: [documents]
+      operationId: reprocessDocument
+      responses:
+        "202":
+          description: New version created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/{doc_id}/retry:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    post:
+      tags: [documents]
+      operationId: retryDocument
+      responses:
+        "202":
+          description: Failed step requeued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/{doc_id}/restore:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    post:
+      tags: [documents]
+      operationId: restoreDocument
+      summary: Restore an archived document without changing its versions
+      responses:
+        "200":
+          description: Restored document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/duplicates:
+    get:
+      tags: [duplicates]
+      operationId: listDuplicates
+      parameters:
+        - { $ref: "#/components/parameters/StatusQuery" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Candidates
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicatePage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/duplicates/{candidate_id}/decision:
+    parameters: [{ $ref: "#/components/parameters/CandidateId" }]
+    post:
+      tags: [duplicates]
+      operationId: decideDuplicate
+      requestBody: { $ref: "#/components/requestBodies/DuplicateDecision" }
+      responses:
+        "200":
+          description: Decision recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateCandidate" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/stats:
+    get:
+      tags: [admin]
+      operationId: getAdminStats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminStats" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/users:
+    get:
+      tags: [admin]
+      operationId: listUsers
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/users/{user_id}:
+    parameters: [{ $ref: "#/components/parameters/UserId" }]
+    patch:
+      tags: [admin]
+      operationId: updateUser
+      requestBody: { $ref: "#/components/requestBodies/UserPatch" }
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/audit-logs:
+    get:
+      tags: [admin]
+      operationId: listAuditLogs
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Logs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditLogPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/conversations:
+    get:
+      tags: [conversations]
+      security: [{ CookieAuth: [] }]
+      operationId: listConversations
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversationPage" }
+    post:
+      tags: [conversations]
+      security: [{ CookieAuth: [] }]
+      operationId: createConversation
+      requestBody: { $ref: "#/components/requestBodies/ConversationWrite" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+  /api/v1/conversations/{conversation_id}:
+    parameters: [{ $ref: "#/components/parameters/ConversationId" }]
+    security: [{ CookieAuth: [] }]
+    get:
+      tags: [conversations]
+      operationId: getConversation
+      responses:
+        "200":
+          description: Detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [conversations]
+      operationId: updateConversation
+      requestBody: { $ref: "#/components/requestBodies/ConversationWrite" }
+      responses:
+        "200":
+          description: Renamed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [conversations]
+      operationId: deleteConversation
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/conversations/{conversation_id}/messages:
+    parameters: [{ $ref: "#/components/parameters/ConversationId" }]
+    security: [{ CookieAuth: [] }]
+    get:
+      tags: [conversations]
+      operationId: listMessages
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessagePage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/rag/chat:
+    post:
+      tags: [rag]
+      security: [{ CookieAuth: [] }, { ApiKeyAuth: [] }]
+      operationId: ragChat
+      requestBody: { $ref: "#/components/requestBodies/RagQuery" }
+      responses:
+        "200":
+          description: Server-sent events ending with a done frame
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/RagStreamEvent" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /api/v1/public/sessions:
+    post:
+      tags: [public]
+      operationId: createPublicSession
+      responses:
+        "201":
+          description: Cookie set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicSession" }
+        "404": { description: "Public chat disabled" }
+  /api/v1/public/chat:
+    post:
+      tags: [public]
+      security: [{ PublicSession: [] }]
+      operationId: publicChat
+      requestBody: { $ref: "#/components/requestBodies/RagQuery" }
+      responses:
+        "200":
+          description: Server-sent events
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/RagStreamEvent" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/api-clients:
+    get:
+      tags: [api-clients]
+      security: [{ CookieAuth: [] }]
+      operationId: listApiClients
+      responses:
+        "200":
+          description: Clients
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ApiClient" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [api-clients]
+      security: [{ CookieAuth: [] }]
+      operationId: createApiClient
+      requestBody: { $ref: "#/components/requestBodies/ApiClientWrite" }
+      responses:
+        "201":
+          description: Created; key shown once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiClientWithKey" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/api-clients/{client_id}:
+    parameters: [{ $ref: "#/components/parameters/ClientId" }]
+    security: [{ CookieAuth: [] }]
+    delete:
+      tags: [api-clients]
+      operationId: revokeApiClient
+      responses:
+        "204": { description: Revoked }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /health:
+    get:
+      tags: [ops]
+      operationId: health
+      responses:
+        "200":
+          description: Liveness
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /ready:
+    get:
+      tags: [ops]
+      operationId: ready
+      responses:
+        "200":
+          description: Readiness
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Readiness" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+components:
+  securitySchemes:
+    CookieAuth: { type: apiKey, in: cookie, name: access }
+    PublicSession: { type: apiKey, in: cookie, name: pubsid }
+    ApiKeyAuth: { type: apiKey, in: header, name: X-API-Key }
+  parameters:
+    KbId: { name: kb_id, in: path, required: true, schema: { type: string, format: uuid } }
+    DocId: { name: doc_id, in: path, required: true, schema: { type: string, format: uuid } }
+    CandidateId: { name: candidate_id, in: path, required: true, schema: { type: string, format: uuid } }
+    UserId: { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    ConversationId: { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
+    ClientId: { name: client_id, in: path, required: true, schema: { type: string, format: uuid } }
+    KbIdQuery: { name: kb_id, in: query, required: false, schema: { type: string, format: uuid } }
+    StatusQuery: { name: status, in: query, required: false, schema: { type: string } }
+    IncludeArchivedQuery: { name: include_archived, in: query, required: false, schema: { type: boolean, default: false } }
+    Limit: { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    Offset: { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+
+  responses:
+    User:
+      description: User
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/User" }
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Forbidden:
+      description: Not allowed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Conflict:
+      description: State conflict
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    ServiceUnavailable:
+      description: Dependency unavailable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  requestBodies:
+    Register:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/RegisterRequest" }
+    Login:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/LoginRequest" }
+    KnowledgeBaseWrite:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/KnowledgeBaseWrite" }
+    DocumentUpload:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file, kb_id]
+            properties:
+              file: { type: string, format: binary }
+              kb_id: { type: string, format: uuid }
+    DuplicateDecision:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/DuplicateDecision" }
+    UserPatch:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/UserPatch" }
+    ConversationWrite:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ConversationWrite" }
+    RagQuery:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/RagQuery" }
+    ApiClientWrite:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiClientWrite" }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: string }
+    User:
+      type: object
+      required: [id, email, role, is_active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, user] }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    KnowledgeBase:
+      type: object
+      required: [id, name, access_level, document_count, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        access_level: { type: string, enum: [private, authenticated, public] }
+        document_count: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+    KnowledgeBaseWrite:
+      type: object
+      required: [name, access_level]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: [string, "null"] }
+        access_level: { type: string, enum: [private, authenticated, public] }
+    Document:
+      type: object
+      required: [id, kb_id, title, filename, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        kb_id: { type: string, format: uuid }
+        title: { type: string }
+        filename: { type: string }
+        status:
+          type: string
+          enum:
+            [DISCOVERED, VALIDATING, EXTRACTING, OCR_PENDING, OCR_PROCESSING, NORMALIZING,
+             DUPLICATE_CHECK, REVIEW_REQUIRED, APPROVED, CHUNKING, EMBEDDING, INDEXING,
+             INDEXED, REJECTED, FAILED]
+        sha256: { type: string }
+        page_count: { type: [integer, "null"] }
+        active_version_id: { type: [string, "null"], format: uuid }
+        error_code: { type: [string, "null"] }
+        error_message: { type: [string, "null"] }
+        archived_at: { type: [string, "null"], format: date-time }
+        archived_by: { type: [string, "null"], format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DocumentPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Document" } }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
+    DocumentVersion:
+      type: object
+      required: [id, version_no, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        version_no: { type: integer, minimum: 1 }
+        status: { type: string }
+        sha256: { type: string }
+        text_sha256: { type: [string, "null"] }
+        page_count: { type: [integer, "null"] }
+        error_code: { type: [string, "null"] }
+        error_message: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    ProcessingJob:
+      type: object
+      required: [id, version_id, step, status, attempt]
+      properties:
+        id: { type: string, format: uuid }
+        version_id: { type: string, format: uuid }
+        step: { type: string }
+        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED] }
+        attempt: { type: integer, minimum: 1 }
+        error_code: { type: [string, "null"] }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+    PageExtraction:
+      type: object
+      required: [page_no, class, method]
+      properties:
+        page_no: { type: integer, minimum: 1 }
+        class: { type: string, enum: [NATIVE, OCR_REQUIRED, UNCERTAIN, FAILED] }
+        method: { type: string }
+        char_count: { type: integer }
+        ocr_engine: { type: [string, "null"] }
+        ocr_version: { type: [string, "null"] }
+    DocumentDetail:
+      type: object
+      required: [document, versions, jobs, page_extractions]
+      properties:
+        document: { $ref: "#/components/schemas/Document" }
+        versions: { type: array, items: { $ref: "#/components/schemas/DocumentVersion" } }
+        jobs: { type: array, items: { $ref: "#/components/schemas/ProcessingJob" } }
+        page_extractions: { type: array, items: { $ref: "#/components/schemas/PageExtraction" } }
+    DuplicateCandidate:
+      type: object
+      required: [id, source_version_id, matched_version_id, level, score, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        source_version_id: { type: string, format: uuid }
+        matched_version_id: { type: string, format: uuid }
+        source_title: { type: string }
+        matched_title: { type: string }
+        level: { type: string, enum: [L1_EXACT, L2_CONTENT, L3_NEAR] }
+        score: { type: number, minimum: 0, maximum: 1 }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        created_at: { type: string, format: date-time }
+    DuplicatePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DuplicateCandidate" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    DuplicateDecision:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [APPROVED, REJECTED] }
+        note: { type: [string, "null"] }
+    AdminStats:
+      type: object
+      required: [documents_total, documents_indexed, documents_pending, ocr_required, duplicate_candidates, failed_jobs, chunks, embeddings]
+      properties:
+        documents_total: { type: integer }
+        documents_indexed: { type: integer }
+        documents_pending: { type: integer }
+        ocr_required: { type: integer }
+        duplicate_candidates: { type: integer }
+        failed_jobs: { type: integer }
+        chunks: { type: integer }
+        embeddings: { type: integer }
+        recent_activity: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }
+    UserPatch:
+      type: object
+      properties:
+        role: { type: string, enum: [admin, user] }
+        is_active: { type: boolean }
+    UserPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/User" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    AuditLog:
+      type: object
+      required: [id, actor_user_id, action, target, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        actor_user_id: { type: string, format: uuid }
+        action: { type: string }
+        target: { type: string }
+        metadata: { type: object }
+        created_at: { type: string, format: date-time }
+    AuditLogPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    Conversation:
+      type: object
+      required: [id, title, created_at, updated_at, message_count]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        message_count: { type: integer }
+    ConversationWrite:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+    ConversationPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Conversation" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    Source:
+      type: object
+      required: [document_name, page, chunk_id, score]
+      properties:
+        document_name: { type: string }
+        page: { type: integer, minimum: 1 }
+        chunk_id: { type: string }
+        score: { type: number }
+    RagAnswer:
+      type: object
+      required: [answer, sources, evidence_level]
+      properties:
+        answer: { type: string }
+        sources: { type: array, items: { $ref: "#/components/schemas/Source" } }
+        evidence_level: { type: string, enum: [GROUNDED, UNCERTAIN, NO_EVIDENCE] }
+        retrieval_meta:
+          type: object
+          additionalProperties: true
+          properties:
+            top_k: { type: integer }
+            mock: { type: boolean }
+    Message:
+      type: object
+      required: [id, role, content, sources, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+        sources: { type: array, items: { $ref: "#/components/schemas/Source" } }
+        status: { type: string, enum: [complete, incomplete] }
+        created_at: { type: string, format: date-time }
+    MessagePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    RagQuery:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1 }
+        conversation_id: { type: [string, "null"], format: uuid }
+        history: { type: array, items: { $ref: "#/components/schemas/Message" } }
+    TokenEvent:
+      type: object
+      required: [type, delta]
+      properties:
+        type: { const: token }
+        delta: { type: string }
+    SourcesEvent:
+      type: object
+      required: [type, sources]
+      properties:
+        type: { const: sources }
+        sources: { type: array, items: { $ref: "#/components/schemas/Source" } }
+    DoneEvent:
+      type: object
+      required: [type, answer]
+      properties:
+        type: { const: done }
+        answer: { $ref: "#/components/schemas/RagAnswer" }
+    StreamErrorEvent:
+      type: object
+      required: [type, code, message]
+      properties:
+        type: { const: error }
+        code: { type: string }
+        message: { type: string }
+    RagStreamEvent:
+      oneOf:
+        - { $ref: "#/components/schemas/TokenEvent" }
+        - { $ref: "#/components/schemas/SourcesEvent" }
+        - { $ref: "#/components/schemas/DoneEvent" }
+        - { $ref: "#/components/schemas/StreamErrorEvent" }
+      discriminator:
+        propertyName: type
+        mapping:
+          token: "#/components/schemas/TokenEvent"
+          sources: "#/components/schemas/SourcesEvent"
+          done: "#/components/schemas/DoneEvent"
+          error: "#/components/schemas/StreamErrorEvent"
+    PublicSession:
+      type: object
+      required: [expires_at]
+      properties:
+        expires_at: { type: string, format: date-time }
+    ApiClient:
+      type: object
+      required: [id, name, kb_ids, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kb_ids: { type: array, items: { type: string, format: uuid } }
+        created_at: { type: string, format: date-time }
+        revoked_at: { type: [string, "null"], format: date-time }
+    ApiClientWithKey:
+      allOf:
+        - { $ref: "#/components/schemas/ApiClient" }
+        - type: object
+          required: [key]
+          properties:
+            key: { type: string }
+    ApiClientWrite:
+      type: object
+      required: [name, kb_ids]
+      properties:
+        name: { type: string, minLength: 1 }
+        kb_ids: { type: array, items: { type: string, format: uuid }, minItems: 1 }
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok] }
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status: { type: string, enum: [ready] }
+        checks: { type: object }

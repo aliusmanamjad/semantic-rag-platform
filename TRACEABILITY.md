@@ -1,0 +1,174 @@
+# TRACEABILITY
+Requirement → phase → status → code → tests. Update on every completed task. Status: ☐ planned · ◐ in progress · ☑ done (tests green).
+
+| ID | Pri | Phase | Status | Implementation | Tests |
+|---|---|---|---|---|---|
+| FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete | Vitest KB schema; Playwright KB CRUD; API `test_kb_crud_requires_admin` |
+| FR-ADM-01 | M | 8 | ◐ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete; F6 UI pending | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
+| FR-ADM-02 | M | 8 | ◐ | Backend user list/role change/deactivate (B2); F6 admin UI pending | API `test_admin_stats_users_and_audit_logs`; F6 Playwright planned |
+| FR-ADM-03 | M | 8 | ◐ | Backend append-only audit log endpoint (B2); F6 admin UI pending | API `test_admin_stats_users_and_audit_logs`; F6 Playwright planned |
+| NFR-REL-01 | M | 3 | ☑ | CAS/idempotent resumable steps and per-step retry (B2–B4), atomic chunk replacement (B5), resumable batched embedding upserts and atomic `INDEXED` after verified counts (B6) | Unit lifecycle tests; B3/B4/B5 retry integration tests; `test_partial_embedding_batches_are_resumed_on_retry`; `test_index_refuses_mismatched_counts_and_retry_recovers` |
+| NFR-OPS-01 | M | 1 | ☑ | B1 JSON logging + request IDs; `/health` and `/ready` (DB, Redis, dim, LLM) | unit error tests; API health/ready tests; integration readiness tests; HTTP smoke |
+| NFR-OPS-02 | M | 1 | ◐ | B1 single env-driven `Settings`, no literals; Compose still needs backend/worker services | config unit tests; `.env.example` key review |
+| NFR-MNT-01 | M | 1 | ☑ | frontend lint/typecheck/format clean (F0–F5); B1 ruff + mypy strict (`rag`) clean; Alembic-only schema changes | frontend scripts; backend ruff/mypy; `alembic check` |
+| NFR-TST-01 | M | 9 | ☐ | | |
+| NFR-TST-02 | M | 9 | ☐ | | |
+| NFR-PRF-01 | OPEN (OD-07) | 9 | ☐ | | |
+| FR-ING-01 | M | 3 | ☑ | UI drag-drop upload/validation (F5) and backend upload → INDEXED processing (B2–B6) | Vitest upload schema/mutations; Playwright upload processing state; API/B3/B4/B5 upload and pipeline tests; B6 indexing integration tests |
+| FR-ING-02 | M | 3 | ☑ | Admin-triggered `/api/v1/documents/inbox-scan` (B2) and F5 UI trigger; scheduled scan remains planned | API `test_inbox_scan_only_enqueues_stable_pdfs`; Playwright admin inbox-scan |
+| FR-ING-03 | M | 3 | ☑ | `*.part` staging, age guard and atomic `os.replace` complete (B2) | API `test_inbox_scan_only_enqueues_stable_pdfs`; unit file-store test |
+| FR-ING-04 | M | 3 | ☑ | Extension/`%PDF-`/size/page-count/encryption/corruption validation and SHA-256 (B2–B3) | Unit upload-validation test; B3 corrupt/encrypted fixture tests |
+| FR-ING-05 | M | 3 | ☑ | Content-addressed immutable originals (B2, D-037) | Unit file-store test; originals untouched in B4 fixtures |
+| FR-ING-06 | M | 3 | ☑ | 15-state lifecycle, CAS steps, per-step retry, stored errors (B2–B4) | Unit `test_lifecycle_transitions_and_retry`; B3/B4 retry integration tests |
+| FR-ING-07 | M | 3 | ☑ | Reprocess creates a new immutable version (B2) | API `test_reprocess_creates_new_version` |
+| FR-ING-08 | M | 3 | ☑ | UI status/jobs/errors/extraction detail (F5) plus B3 per-page extraction/OCR records and text artifacts | Playwright document detail; API documents tests; B3 integration tests |
+| FR-EXT-01 | M | 4 | ☑ | `PyMuPdfExtractor` reads native text per page with `sort=True`; page numbers preserved through normalization (D-040) | Unit classification tests on digital/mixed fixtures; integration page assertions |
+| FR-EXT-02 | M | 4 | ☑ | Configurable min chars, replacement-char ratio, alnum ratio and image coverage; `NATIVE`/`OCR_REQUIRED`/`UNCERTAIN` (D-039) | Unit threshold tests; OCR-disabled test; corrupt/encrypted rejection tests |
+| FR-OCR-01 | M | 4 | ☑ | `OcrEngine` port; OCRmyPDF+Tesseract builds a subset of only flagged pages (D-040) | Mixed-PDF integration asserts OCR called for page 2 only; real OCR smoke on scanned fixture |
+| FR-OCR-02 | M | 4 | ☑ | Separate `ocr/<version>/` artifacts; engine, version, language, timestamp and warnings stored (migration `b612296c8fb0`) | Integration provenance assertions; `alembic check` |
+| FR-NRM-01 | M | 4 | ◐ | Deterministic NFC/whitespace/hyphen normalization with page markers, title/filename/method and OCR metadata in `metadata.json`; heading/table structure detection deferred | Unit determinism/canonical-text test; integration canonical text assertions |
+| FR-DUP-01 | M | 5 | ☑ | Intake SHA-256 (B2) compared against other same-KB versions in the `DEDUPE` step; L1 candidates at score 1.0 (D-042/D-043) | B4 integration `test_identical_file_produces_l1_candidate`; KB-isolation test |
+| FR-DUP-02 | M | 5 | ☑ | Case-folded, whitespace-collapsed canonical-text SHA-256 stored in `text_sha256`; different bytes with identical text produce L2 | Unit fingerprint invariance test; `test_renamed_bytes_produce_l2_candidate` |
+| FR-DUP-03 | M | 5 | ☑ | Deterministic 5-word-shingle MinHash and configurable Jaccard threshold; strongest level wins per matched version | Unit threshold/near/topic tests; `test_near_duplicate_produces_l3_candidate`; `test_same_topic_different_document_is_approved` |
+| FR-DUP-04 | M | 5 | ☑ | Any hit → `REVIEW_REQUIRED`; all decisions settled → `APPROVED` only on a clean sweep, else `REJECTED`; no silent overwrite (D-043) | F5 Playwright decision flow; B4 decision integration tests; API append-only decision test |
+| FR-DUP-05 | M | 5 | ☑ | Candidates and append-only decisions with audit events; no per-decision history endpoint in contract (D-030) | B4 decision test asserts two distinct recorded outcomes and 409 on replay; API audit-log test |
+| FR-RAG-01 | M | 6 | ☑ | Configurable recursive page-aware splitter with size/overlap/separators, contiguous `seq`, exact page ranges and persisted embedding model ID (B5/B6, D-044/D-046) | Unit chunking tests; three-case deterministic chunking eval; B4/B5 integration retry/review tests; `test_embed_and_index_activate_version` |
+| FR-RAG-02 | M | 6 | ☑ | Provider-independent batched embeddings, transient retry, failed-batch resume, model/dim validation and no mixed models per version (B6, D-045/D-046) | `test_b6_embedding.py`, `test_b6_embedding_provider.py`, `test_partial_embedding_batches_are_resumed_on_retry` |
+| FR-RAG-03 | M | 6 | ☑ | pgvector cosine/HNSW storage with chunk/version/document IDs in the existing schema; no migration (B6) | `test_embed_and_index_activate_version`; B6 retrieval integration tests; `alembic check` |
+| FR-RAG-04 | M | 6 | ☑ | Top-k, `RETRIEVAL_MIN_SCORE`, `HNSW_EF_SEARCH` and SQL KB/document/access/status filters (B6) | `test_b6_retrieval.py` unit/integration; `tests/eval/test_retrieval_eval.py` |
+| FR-RAG-05 | M | 6 | ☑ | Only the active `INDEXED` version is searchable; reprocess keeps the old pointer until the new version is indexed (B6) | `test_only_active_indexed_versions_are_retrievable`; `complete_index` count guard |
+| FR-RAG-06 | M | 7 | ☑ | Versioned prompt files, grounded LLM answer and configured uncertainty text; no LLM call when retrieval returns no evidence (D-048) | `test_no_evidence_never_calls_llm`; B7 answer eval `no-evidence`; retrieval eval no-answer case |
+| FR-RAG-07 | M | 7 | ☑ | `RagAnswer` with answer, source snapshots (document/page/chunk/score), retrieval metadata and evidence level; mapped to the OpenAPI schema | B7 answer/API tests assert `GROUNDED`, sources and persisted snapshots |
+| FR-RAG-08 | M | 7 | ☑ | Evidence is untrusted data in a delimited prompt section; invented citations are stripped and the answer becomes `UNCERTAIN` (D-048) | `test_invalid_citation_is_removed_and_answer_is_uncertain`; answer eval `injection-in-evidence` and `invalid-citation` |
+| FR-RAG-09 | M | 7 | ☑ | Framework-free `LlmProvider` port with one config-driven OpenAI-compatible streaming adapter; retries happen only before the first token (D-017/D-033/D-049) | `test_b7_llm_provider.py`; adapter status/error tests |
+| FR-RAG-10 | S | 7 | ☑ | Config-gated standalone-question rewrite feeds both retrieval and generation; history is a separate trusted prompt section | `test_followup_rewrite_uses_history`; answer eval `followup-rewrite` |
+| FR-RAG-11 | F | 6 | ☐ | | |
+| FR-CHT-01 | M | 7 | ☑ | Owner-scoped create/list/get/rename/delete with SQL ownership filter and 404 for foreign resources (D-050) | `test_conversation_is_owner_scoped`; 29-path contract test |
+| FR-CHT-02 | M | 7 | ☑ | User and assistant messages persist with monotonic timestamps, lowercase wire statuses and JSONB source snapshots | `test_rag_chat_streams_grounded_answer_and_persists_messages`; disconnect/error tests |
+| FR-CHT-03 | M | 7 | ☑ | SSE `token`/`sources`/`done`/`error` frames with error and disconnect statuses persisted honestly (D-028/D-050) | SSE frame assertions; `test_llm_failure_streams_error_and_incomplete_message`; disconnect test |
+| FR-CHT-04 | M | 7 | ☑ | Config-gated hashed `pubsid`, Redis rate limit, public-KB-only SQL filter and process-local session transcript (D-027/D-029/D-050) | public session/gate/isolation tests; rate-limit check on session and chat |
+| FR-CHT-05 | M | 7 | ☑ | UI consumes `/api/v1` only; no retrieval logic in frontend | API facade review; Vitest/Playwright |
+| FR-AUTH-01 | M | 2 | ☑ | UI complete (F3); backend register/login/logout/`me` with httpOnly cookies complete (B2) | Playwright auth validation/login/logout; Vitest auth schemas/errors/redirect; API auth tests |
+| FR-AUTH-02 | M | 2 | ☑ | argon2id `PasswordManager` with configurable cost and minimum length (B2) | Unit password hashing test |
+| FR-AUTH-03 | M | 2 | ☑ | Access JWT + hashed opaque refresh, family revocation on logout (B2); D-036 adds rate-limited `/auth/refresh` rotation in one family, row-locked reuse detection with family revocation, and browser 401 retry without reading cookies | API `test_refresh_rotates_tokens_in_one_family`, `test_refresh_reuse_revokes_entire_family`, `test_refresh_requires_cookie`, `test_refresh_is_rate_limited`, `test_cross_origin_refresh_is_rejected`; Vitest `client.test.ts` retry/no-retry cases and `stream.test.ts` unauthorized stream retry; Playwright mock expiry recovery |
+| FR-AUTH-04 | M | 2 | ☑ | `require_admin` and SQL-level KB visibility; 404 for foreign resources (B2) | API authz matrix (anon/user/admin) |
+| FR-AUTH-05 | M | 2 | ☑ | CLI `create-admin` prompts; registration grants only `user`; no default credentials (B2) | CLI smoke; API role assertion |
+| FR-AUTH-06 | M | 2 | ☑ | Redis fixed-window limiter on auth routes, fails closed (B2) | API rate-limit test; unit limiter test |
+| FR-AUTH-07 | F | 2 | ☐ | Future scope (email verification/reset/MFA/SSO) | — |
+| FR-API-01 | M | 7 | ☑ | Versioned `/api/v1`, provisional OpenAPI, uniform error body and public/admin separation (B1–B2/B7) | API tests; `test_b7_contract_paths_are_registered` (30 paths); unit error tests |
+| FR-API-02 | M | 7 | ☑ | Admin-only key issuance with one-time display, SHA-256 storage, KB grants and `X-API-Key` principal on `/rag/chat` (D-013/D-050) | `test_api_client_key_is_scoped_and_revocable`; API-key authz by revocation |
+| FR-API-03 | S | 7 | ☐ | Future integration page; generated OpenAPI is linked by README | — |
+| NFR-PRV-01 | M | 7 | ☐ | Retention values remain pending OD-04; public-session TTL is config-driven | — |
+| NFR-PRV-02 | M | 7 | ☑ | Conversation delete cascades messages and is owner-scoped | `test_conversation_is_owner_scoped` |
+| NFR-PRV-03 | M | 7 | ☑ | No doc text, prompts, API keys or session tokens in logs; LLM adapter logs status only | Code review; adapter test asserts no content logging |
+| NFR-PRV-04 | M | 7 | ☑ | README warns that cloud LLM config sends retrieved text off-premises | README setup note |
+| NFR-SEC-01 | M | 2 | ☑ | B2 routes, B6 retrieval and B7 chat all authorize server-side; user, public-session and API-client KB visibility is filtered in SQL with 404 for foreign resources | API authz matrices; public isolation test; API-key grant test |
+| NFR-SEC-02 | M | 2 | ☑ | Pydantic boundaries, upload byte cap, sanitized names, `*.part` staging and SHA-256 content-addressed storage (B2) | API upload validation test; unit file-store test |
+| NFR-SEC-03 | M | 2 | ☑ | Redis fixed-window limits on auth (B2), public session/chat and `/rag/chat` API-key/cookie routes (B7) | `test_auth_rate_limit`; public-session rate-limit config review; API chat limiter in `rag_context` |
+| NFR-SEC-04 | M | 2 | ☑ | CORS allow-list, env-only secrets, router-level same-origin guard on unsafe requests and security headers on all responses (B2) | API cross-origin + security-header tests |
+| FR-UI-01 | M | 8 | ◐ | F0–F5 delivered login, register, admin dashboard, KB/document library, upload monitor, duplicate review, document details, dashboard, chat and public chat; UI discoverability adds topbar Sign in/Create account actions for anonymous visitors and an Admin console shortcut for admins; user management/API info remain F6 | Playwright `auth.spec.ts` (anonymous actions, admin shortcut) and existing flows; Vitest `session-status.test.tsx` |
+| FR-UI-02 | M | 8 | ◐ | UI truthful processing status (F5); backend CAS transitions through `INDEXED` (B2–B6); F6 admin UI pending | Vitest status mapping; Playwright upload/detail flows; B3/B4/B5 integration tests; B6 indexing integration tests |
+| FR-UI-03 | M | 8 | ☑ | UI complete (F4): sidebar, rename/delete, citations, copy, streaming, empty/loading/error states; B7 SSE/persistence and D-052 mock-off live chat verified | Vitest `stream.test.ts` wire events/abort, `message-bubble.test.tsx` citations/copy/incomplete, `composer.test.tsx`, `schemas.test.ts`; Playwright `chat.spec.ts` mock stream/error/stop; live `live-chat.spec.ts` authenticated stream/citations/persistence, real SSE error and public isolation (3/3); API `test_rag_chat_streams_grounded_answer_and_persists_messages`, `test_llm_failure_streams_error_and_incomplete_message`, `test_disconnect_persists_incomplete_assistant_message` |
+| FR-UI-04 | S | 8 | ◐ | tokens + `next-themes` + theme toggle (F2) | Playwright axe on `/` and `/design-system` |
+| FR-UI-05 | S | 8 | ◐ | token contrast corrected; labelled forms and shell (F2/F3) | Playwright axe + responsive checks + RTL states |
+
+| AC | Verified by | Status |
+|---|---|---|
+| AC-01 | | ☐ |
+| AC-02 | Scanned fixture classified `OCR_REQUIRED`, OCR output mapped back to page 1 and retrievable in canonical text | ☑ |
+| AC-03 | Mixed fixture integration test asserts exactly page 2 is sent to OCR | ☑ |
+| AC-04 | | ☐ |
+| AC-05 | B4 unit + integration tests: identical → L1, renamed bytes → L2, edited paragraph → L3, same-topic → no candidate; originals never overwritten | ☑ |
+| AC-06 | | ☐ |
+| AC-07 | B7 API/eval tests assert source document/page/chunk citations from `INDEXED` docs and uncertainty with no evidence | ☑ |
+| AC-08 | Answer eval `injection-in-evidence` asserts chunk text is inside the delimited evidence section and cannot alter trusted instructions | ☑ |
+| AC-09 | `test_public_chat_uses_public_kb_only` proves a private KB chunk is not a public source; live `public chat streams a citation and isolates sessions` proves a second browser session has no transcript | ☑ |
+| AC-10 | `test_conversation_is_owner_scoped` asserts 404 for foreign get/messages/delete | ☑ |
+| AC-11 | API authz tests assert 401 for anonymous and 403 for users on admin routes | ☑ |
+| AC-12 | `test_rag_chat_streams_grounded_answer_and_persists_messages`, `test_llm_failure_streams_error_and_incomplete_message` and `test_disconnect_persists_incomplete_assistant_message` pass; live `authenticated chat streams, cites, follows up and persists` proves persistence across reload. Explicit logout/login re-authentication is still not covered | ◐ |
+| AC-13 | `test_auth_routes_are_rate_limited` and `test_rate_limiter_enforces_limit` pass; public/API-key rate limiting is wired but has no named passing limit test recorded yet | ◐ |
+| AC-14 | | ☐ |
+| AC-15 | B7 answer eval thresholds recorded in D-051: grounded 3/3, invalid-citation leakage 0, no-evidence LLM calls 0, injection delimiting 1/1, rewrite 1/1 | ☑ |
+| AC-16 | `test_api_client_key_is_scoped_and_revocable` asserts keyed chat sees only the granted KB and fails after revocation | ☑ |
+| AC-17 | `test_archive_is_admin_only_hides_document_and_writes_audit` (401/403, list/detail visibility, audit, immutable versions), `test_restore_clears_archive_marker_and_writes_audit` (409 conflict, audit, restored list), `test_archived_document_is_not_retrievable_until_restored` (SQL retrieval exclusion/reinstatement), Playwright `mock archive removes a document and restore brings it back`, migration `d0651f2a3b4c` down/up | ☑ |
+| AC-18 | Proposed E2; no user create/delete/grant/revoke tests until OD-12 is approved | ☐ |
+| AC-19 | Proposed E3; no global monitor/KB-explorer tests yet | ☐ |
+| AC-20 | Proposed E4; no metrics-event tests until OD-19 is approved | ☐ |
+| AC-21 | Proposed E5; no website/DB-source tests until OD-14/OD-15 are approved | ☐ |
+| AC-22 | Proposed E6; no config/model-change eval tests yet | ☐ |
+| AC-23 | Proposed E7; no MCP/agent execution tests until OD-17 is approved | ☐ |
+| AC-24 | Proposed E8; no embed-widget origin/session tests until OD-18 is approved | ☐ |
+| AC-25 | Proposed E9; no cross-user transcript tests until OD-13 is approved | ☐ |
+| AC-26 | E1 passed its own archive/restore gate; E2–E9 remain unimplemented and no MVP or production-readiness claim is made | ◐ |
+
+| FR-WEB-01 | S | post-B6 | ☐ | planned `WebSource` Protocol (D-034); requested URLs recorded as `PLANNED_NOT_SCRAPED` in `docs/LOCAL_SOURCE_INVENTORY.md` (D-038) | Inventory review; no fetch performed |
+| FR-WEB-02 | S | post-B6 | ☐ | planned normalization adapter (D-034); capture/normalized paths reserved in local inventory | — |
+| FR-WEB-03 | S | post-B6 | ☐ | reuse dedupe/chunk/embed/index | — |
+
+## Proposed expansion requirements (documents only; D-055)
+
+| ID | Pri | Phase | Status | Implementation | Tests |
+|---|---|---|---|---|---|
+| FR-ADM-04 | F | E1 | ☑ | Admin archive/restore lifecycle, migration, contract, generated types, SQL retrieval/list/stats guards, audit and UI archive/restore controls (D-065); full document CRUD remains unapproved | AC-17 API authz/audit/conflict tests, retrieval integration test, migration down/up, Vitest mutation test and Playwright archive/restore flow |
+| FR-ADM-05 | F | E2 | ☐ | Proposed user create/delete/grant/revoke; no contract or code authorized | AC-18 planned |
+| FR-ADM-06 | F | E3 | ☐ | Proposed global processing monitor; no code authorized | AC-19 planned |
+| FR-ADM-07 | F | E3 | ☐ | Proposed KB content explorer; no code authorized | AC-19 planned |
+| FR-ADM-08 | F | E4 | ☐ | Proposed operations metrics; no event model authorized | AC-20 planned |
+| FR-SRC-01 | F | E5 | ☐ | Proposed website/DB source registry; no code authorized | AC-21 planned |
+| FR-SRC-02 | F | E5 | ☐ | Proposed admin-triggered fetch/extract; no fetcher authorized | AC-21 planned |
+| FR-SRC-03 | F | E5 | ☐ | Proposed read-only external DB connector; no code authorized | AC-21 planned |
+| FR-MDL-01 | F | E6 | ☐ | Proposed task-specific LLM routing; current single adapter unchanged | AC-22, AC-23 planned |
+| FR-CFG-01 | F | E6 | ☐ | Proposed embedding model/mode control; no code authorized | AC-22 planned |
+| FR-CFG-02 | F | E6 | ☐ | Proposed chunk/retrieval config control; no code authorized | AC-22 planned |
+| FR-AGT-01 | F | E7 | ☐ | Proposed MCP registry; no dependency added | AC-23 planned |
+| FR-AGT-02 | F | E7 | ☐ | Proposed loop/sequence/reflect schemes; no code authorized | AC-23 planned |
+| FR-EMB-01 | F | E8 | ☐ | Proposed external-page widget; no embed route authorized | AC-24 planned |
+| FR-CHT-06 | F | E9 | ☐ | Blocked by AC-10 and OD-13; intentionally absent | AC-25 planned |
+
+## Expansion packages (proposed only)
+
+| ID | Status | Scope | Gate |
+|---|---|---|---|
+| E1 | ☑ | Document archive/restore lifecycle, audit, SQL exclusion and admin UI | OD-11 resolved; D-065 contract/migration gate passed; backend 128 tests, eval 3/3, Vitest 67/67, Playwright 30 passed/4 skipped, build clean; full CRUD not approved |
+| E2 | ☐ | User create/delete, grants/revokes and audit | OD-12 + approved authz contract |
+| E3 | ☐ | Global processing monitor and KB explorer | Approved read paths; SQL-scoped access |
+| E4 | ☐ | Operations metrics dashboard | OD-19 + persisted event contract |
+| E5 | ☐ | Website and external DB sources | OD-14/OD-15 + D-034 protocol work |
+| E6 | ☐ | Model routing, embedding/chunk/retrieval controls | OD-16/OD-20 + eval gate |
+| E7 | ☐ | MCP and agent schemes | OD-17 + dependency/security DECISIONS |
+| E8 | ☐ | Embeddable public widget | OD-18 + public-session contract |
+| E9 | ☐ | Admin cross-user transcript view | OD-13; remains absent without approval |
+
+## Backend work packages (D-031)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| B0 | ☑ | Phase 0 skeleton, root docs, `.env.example`, `.gitignore`, Compose infra, VS Code settings, `.gitkeep` placeholders | Cross-doc ID/lifecycle checks pass; Compose config parses and all `${VAR}` exist in `.env.example`; gitignore rules verified. Docker daemon is now available: `docker compose config --quiet` passes and postgres/redis are healthy. Mermaid render remains unverified. |
+| B1 | ☑ | `backend/` uv-managed Python 3.12 toolchain and lockfile; single `Settings` object; structured JSON logging + request IDs; central error handlers; SQLAlchemy models + Alembic initial migration (pgvector extension, config-derived vector dim, deferred circular FK, HNSW index); ops `/health` and `/ready` with DB/Redis/dim/LLM checks; local `.env` (git-ignored) | ruff + format clean; mypy strict (`rag`) clean; 12 pytest tests (unit/API/integration); migration down/up + `alembic check` clean; uvicorn HTTP smoke (`/health`, `/ready`, 404 error shape) |
+| B2 | ☑ | Auth/catalog/document/duplicate/admin routers (19 contract paths); framework-free domain lifecycle + upload validation; `LocalFileStore` with hashed immutable originals; auth service with argon2/JWT/hashed refresh; Redis rate limiting and same-origin/security-header middleware; CLI admin/KB provisioning; D-035…D-038; local source inventory at `docs/LOCAL_SOURCE_INVENTORY.md` | ruff + format clean; mypy strict clean; 36 pytest tests (12 B1 + 24 B2) incl. Postgres rollback-per-test, authz matrix, upload/atomic store, lifecycle, dedupe decision, rate limit; migration down/up/check clean; uvicorn + CLI smoke; pre-B3 DB/file reconciliation shows 0 records and only `.gitkeep` files |
+| B3 | ☑ | Framework-free `processing` value objects; `PdfExtractor`/`OcrEngine`/`ProcessingQueue` ports; PyMuPDF extraction with configurable page classification; OCRmyPDF target-page subset; deterministic normalization; `ProcessingService` with CAS job/version status and no DB transaction across OCR; Celery worker tasks; OCR provenance migration `b612296c8fb0`; D-039…D-041 | 51 pytest tests (12 B1 + 24 B2 + 15 B3) with generated digital/scanned/mixed/encrypted/corrupt/empty PDFs; ruff + format + strict mypy clean; `alembic check` clean; real Tesseract/Ghostscript OCR smoke; worker import smoke |
+| B4 | ☑ | Framework-free `rag.dedupe` (content fingerprint, deterministic MinHash, pure comparison) and `rag.services.detect_duplicates`; `app.services.dedupe_store` with SQL-level same-KB candidate selection; `DEDUPE` step in `ProcessingService` with CAS state (`DUPLICATE_CHECK` → `REVIEW_REQUIRED`/`APPROVED`); review finalization with append-only decisions; D-042/D-043; four new deterministic PDF fixtures | 65 pytest tests (12 B1 + 24 B2 + 15 B3 + 14 B4) incl. exact/renamed/near/same-topic, KB isolation, two-candidate review, append-only history and failed-step retry; ruff + format + strict mypy clean; `alembic check` clean (no new migration) |
+| B5 | ☑ | Framework-free `rag.domain.chunking` and `rag.chunking` recursive splitter with character-to-page offsets; `rag.services.chunk_version`; config-driven size/overlap/separators; `app.services.chunk_store` with atomic per-version replacement; `CHUNK` CAS state and enqueue on auto/review approval; D-044 | 79 pytest tests (12 B1 + 24 B2 + 15 B3 + 14 B4 + 14 B5: 9 unit, 4 integration, 1 eval) incl. bounded/deterministic chunks, overlap, page ranges, empty pages, retry idempotency and review hand-off; ruff + format + strict mypy clean; `alembic check` clean (no migration) |
+| B6 | ☑ | Framework-free embedding/retrieval value objects, ports and facades; sentence-transformers adapter with tenacity retry; resumable batched pgvector upserts; `EMBED`/`INDEX` CAS orchestration with verified `INDEXED` switch; SQL-filtered retrieval with top-k/threshold/ef_search; D-045/D-046/D-047 | 19 B6 pytest tests (11 unit, 4 indexing integration, 3 retrieval integration, 1 eval); retrieval eval hit@3 1.0 / MRR 0.75 / no-answer 1/1; full suite 98 passed; ruff + format + strict mypy clean; `uv lock --check` and `alembic check` clean (no migration) |
+| B7 | ☑ | Framework-free grounded answer engine with versioned prompts, citation validation and no-evidence path; `LlmProvider` port + OpenAI-compatible streaming adapter; chat/conversation/public/API-client routers and services; SSE, honest incomplete messages, hashed public/API credentials and SQL-scoped KB grants; D-048…D-051 | 18 B7 pytest tests (6 unit, 11 API, 1 answer eval); full suite 116 passed; eval 3/3; answer eval thresholds in D-051; 29 B7 paths (30 after D-036); no migration; ruff + format + strict mypy + `uv lock --check` + `alembic check` clean |
+
+## Frontend-first work packages (D-020)
+
+Product FR/NFR/AC rows above stay open until their backend and UI behaviour exists. The rows below track the frontend-first scaffolding itself.
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| F0 | ☑ | `frontend/` project-local toolchain, Next shell, rewrites, lockfile | lint · typecheck · Vitest · build · runtime HTTP smoke · Playwright smoke |
+| F1 | ☑ | `docs/api/openapi.yaml`, `frontend/src/lib/api/*`, `frontend/src/mocks/*`, `src/app/providers.tsx` | Vitest client/SSE/query-key tests (14) · Playwright mock-on and mock-off (2 each) |
+| F2 | ☑ | `src/components/ui/*`, `src/components/layout/*`, `globals.css`, `next/font`, `next-themes`, `/design-system`, `not-found.tsx`, `error.tsx` | Vitest button/badge/states (6) · Playwright axe (2) · responsive 375/768/1280 (3) |
+| F3 | ☑ | `(auth)/login`, `(auth)/register`, `src/features/auth/*`, `use-session.ts`, `src/proxy.ts`, registration flag | Vitest auth schemas/errors/redirect/login-form (6) · Playwright validation/UX guard/login+logout/register (4, mock-gated) |
+| F4 | ☑ | `(app)/chat`, `(app)/dashboard`, chat feature modules, SSE/mutation API layer, `(public)/public/chat`, config gates, stateful dev fixtures | Vitest 44/44 total; Playwright mock-on 19 pass/1 skip and mock-off 11 pass/9 skip; axe + mobile + stream/error/stop/public flows |
+| F5 | ☑ | `(admin)` dashboard/KBs/documents/duplicates, upload/inbox/detail actions, admin API facade, stateful dev fixtures, D-030 | Vitest 60/60 total; Playwright mock-on 27 pass and mock-off 12 pass/15 skips; axe + KB CRUD + upload + detail + decision flows |
+| F6–F7 | ☐ | planned in `docs/FRONTEND_FIRST_PLAN.md` | — |
+
+## Post-B7 verification (D-052 / D-036)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| D-052 | ☑ | Mock-off authenticated/public live chat against the real FastAPI app with deterministic fixture KB/document/chunk and scripted embedding/LLM ports; origin guard uses per-app settings (D-053) | `LIVE_CHAT_E2E=1 NEXT_PUBLIC_API_MOCKING=false NEXT_PUBLIC_PUBLIC_CHAT_ENABLED=true corepack pnpm test:e2e --grep "live chat"` — 3/3 pass: authenticated stream/citations/follow-up/reload persistence, real SSE error and incomplete answer, public citation and second-session isolation |
+| D-036 | ☑ | Rate-limited `/auth/refresh` with row-locked same-family rotation, reuse detection and family revocation; browser retries 401 once for JSON and SSE without reading httpOnly cookies | API `test_refresh_*` cases in `test_auth.py`; Vitest `client.test.ts` (retry, failed refresh, credential endpoints) and `stream.test.ts` (unauthorized stream retry); Playwright mock expiry recovery |

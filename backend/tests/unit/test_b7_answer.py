@@ -1,0 +1,113 @@
+"""Unit tests for framework-free grounded answer generation (B7)."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from rag.domain.answer import AnswerConfig, ChatRole, ChatTurn, EvidenceLevel, RagEventType
+from rag.domain.llm import LlmConfig
+from rag.domain.retrieval import RetrievedChunk
+from rag.prompts import load_prompt
+from rag.services import create_answer_service, rewrite_followup, stream_answer
+from tests.b7_support import FakeLlmProvider
+
+pytestmark = pytest.mark.unit
+
+_CHUNK_ID = uuid.UUID("11111111-2222-3333-4444-555555555555")
+
+
+def _config(*, rewrite: bool = False) -> AnswerConfig:
+    return AnswerConfig(
+        answer_prompt=load_prompt("answer-v1.txt"),
+        no_answer_prompt=load_prompt("no-answer-v1.txt"),
+        rewrite_prompt=load_prompt("rewrite-v1.txt"),
+        context_max_chars=2000,
+        history_turns=4,
+        rewrite_enabled=rewrite,
+    )
+
+
+def _llm() -> LlmConfig:
+    return LlmConfig(model_id="fake-model", temperature=0.1, max_tokens=100)
+
+
+def _chunk() -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=_CHUNK_ID,
+        document_id=uuid.uuid4(),
+        version_id=uuid.uuid4(),
+        document_name="Policy.pdf",
+        page=3,
+        text="The retained evidence is immutable.",
+        score=0.9,
+    )
+
+
+def test_no_evidence_never_calls_llm() -> None:
+    provider = FakeLlmProvider(["should not be used"])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    events = list(stream_answer(service=service, question="q?", chunks=(), history=()))
+
+    assert [event.type for event in events] == [RagEventType.SOURCES, RagEventType.DONE]
+    assert events[-1].answer is not None
+    assert events[-1].answer.evidence_level is EvidenceLevel.NO_EVIDENCE
+    assert provider.calls == []
+
+
+def test_valid_citation_is_grounded_and_evidence_is_untrusted() -> None:
+    provider = FakeLlmProvider([f"Retained. [{_CHUNK_ID}]"])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("What is retained?", (_chunk(),), ())
+
+    assert answer.evidence_level is EvidenceLevel.GROUNDED
+    assert answer.sources[0].chunk_id == _CHUNK_ID
+    system, user = provider.calls[0][0]
+    assert "<evidence>" in system.content
+    assert "The retained evidence is immutable." in system.content
+    assert user.content == "What is retained?"
+
+
+def test_invalid_citation_is_removed_and_answer_is_uncertain() -> None:
+    unknown = uuid.uuid4()
+    provider = FakeLlmProvider([f"Known [{_CHUNK_ID}] and invented [{unknown}]."])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert str(unknown) not in answer.answer
+    assert str(_CHUNK_ID) in answer.answer
+
+
+def test_tokens_stream_incrementally_without_invented_citations() -> None:
+    unknown = uuid.uuid4()
+    provider = FakeLlmProvider([f"Known [{_CHUNK_ID}] invented [{unknown}] end."])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    events = list(stream_answer(service=service, question="q?", chunks=(_chunk(),), history=()))
+    tokens = [event.delta for event in events if event.type is RagEventType.TOKEN]
+    final = events[-1].answer
+
+    assert len(tokens) > 1
+    assert str(_CHUNK_ID) in "".join(tokens)
+    assert str(unknown) not in "".join(tokens)
+    assert final is not None
+    assert str(unknown) not in final.answer
+    assert final.evidence_level is EvidenceLevel.UNCERTAIN
+
+
+def test_followup_rewrite_uses_history() -> None:
+    provider = FakeLlmProvider(["Standalone policy question?", f"Answer [{_CHUNK_ID}]"])
+    service = create_answer_service(
+        config=_config(rewrite=True), llm_config=_llm(), provider=provider
+    )
+    history = (ChatTurn(ChatRole.USER, "What about it?"),)
+
+    rewritten = rewrite_followup(service=service, question="and retention?", history=history)
+
+    assert rewritten == "Standalone policy question?"
+    assert provider.calls[0][0][0].role == "system"

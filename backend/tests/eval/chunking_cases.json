@@ -1,0 +1,47 @@
+{
+  "config": {
+    "size": 90,
+    "overlap": 10,
+    "separators": ["\n\n", "\n", ". ", " "]
+  },
+  "cases": [
+    {
+      "id": "single-policy-page",
+      "pages": [
+        {
+          "page_no": 1,
+          "text": "Policy notice 2026. The platform stores uploaded documents immutably. Extraction runs per page and records the method used for every page. Normalization preserves page markers and paragraph breaks."
+        }
+      ],
+      "expected_pages": [1],
+      "min_chunks": 2,
+      "markers": ["Policy notice 2026", "paragraph breaks"]
+    },
+    {
+      "id": "two-page-hand-off",
+      "pages": [
+        {
+          "page_no": 1,
+          "text": "Section one covers ingestion. Uploads are staged and hashed. Validation rejects corrupt files. Extraction records native text per page."
+        },
+        {
+          "page_no": 2,
+          "text": "Section two covers review. Duplicates are flagged for an administrator. Approved versions are chunked. Indexing follows embedding."
+        }
+      ],
+      "expected_pages": [1, 2],
+      "min_chunks": 2,
+      "markers": ["Validation rejects corrupt files", "Indexing follows embedding"]
+    },
+    {
+      "id": "empty-page-skipped",
+      "pages": [
+        {"page_no": 1, "text": "   "},
+        {"page_no": 2, "text": "Only the second page carries content. It must still be chunked with page number two."}
+      ],
+      "expected_pages": [2],
+      "min_chunks": 1,
+      "markers": ["Only the second page", "page number two"]
+    }
+  ]
+}

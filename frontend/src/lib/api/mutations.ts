@@ -1,0 +1,140 @@
+import { apiFetch, apiPath } from "./client";
+import { conversationSchema, publicSessionSchema, ragStreamEventSchema } from "./schemas";
+import { streamSse } from "./stream";
+import type {
+  Conversation,
+  ConversationWrite,
+  Document,
+  DuplicateCandidate,
+  DuplicateDecision,
+  KnowledgeBase,
+  KnowledgeBaseWrite,
+  PublicSession,
+  RagQuery,
+  RagStreamEvent,
+} from "./types";
+
+export function createConversation(title?: string): Promise<Conversation> {
+  const body: ConversationWrite = title === undefined ? {} : { title };
+  return apiFetch("/api/v1/conversations", {
+    method: "POST",
+    body,
+    schema: conversationSchema,
+  });
+}
+
+export function updateConversation(id: string, title: string): Promise<Conversation> {
+  const body: ConversationWrite = { title };
+  return apiFetch(apiPath("/api/v1/conversations/{conversation_id}", { conversation_id: id }), {
+    method: "PATCH",
+    body,
+    schema: conversationSchema,
+  });
+}
+
+export function deleteConversation(id: string): Promise<void> {
+  return apiFetch<void>(
+    apiPath("/api/v1/conversations/{conversation_id}", { conversation_id: id }),
+    {
+      method: "DELETE",
+    },
+  );
+}
+
+export function createPublicSession(): Promise<PublicSession> {
+  return apiFetch("/api/v1/public/sessions", {
+    method: "POST",
+    schema: publicSessionSchema,
+  });
+}
+
+function streamChat(
+  path: "/api/v1/rag/chat" | "/api/v1/public/chat",
+  query: RagQuery,
+  onEvent: (event: RagStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return streamSse<RagStreamEvent>(path, {
+    body: query,
+    onEvent,
+    signal,
+    schema: ragStreamEventSchema,
+    isTerminal: (event) => event.type === "done" || event.type === "error",
+  });
+}
+
+export function ragChat(
+  query: RagQuery,
+  onEvent: (event: RagStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return streamChat("/api/v1/rag/chat", query, onEvent, signal);
+}
+
+export function publicChat(
+  query: RagQuery,
+  onEvent: (event: RagStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return streamChat("/api/v1/public/chat", query, onEvent, signal);
+}
+
+export function createKnowledgeBase(body: KnowledgeBaseWrite): Promise<KnowledgeBase> {
+  return apiFetch("/api/v1/knowledge-bases", { method: "POST", body });
+}
+
+export function updateKnowledgeBase(id: string, body: KnowledgeBaseWrite): Promise<KnowledgeBase> {
+  return apiFetch(apiPath("/api/v1/knowledge-bases/{kb_id}", { kb_id: id }), {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function deleteKnowledgeBase(id: string): Promise<void> {
+  return apiFetch<void>(apiPath("/api/v1/knowledge-bases/{kb_id}", { kb_id: id }), {
+    method: "DELETE",
+  });
+}
+
+export function uploadDocument(file: File, kbId: string): Promise<Document> {
+  const body = new FormData();
+  body.set("file", file);
+  body.set("kb_id", kbId);
+  return apiFetch("/api/v1/documents", { method: "POST", body });
+}
+
+export function scanInbox(): Promise<{ enqueued: number }> {
+  return apiFetch("/api/v1/documents/inbox-scan", { method: "POST" });
+}
+
+function documentAction(
+  path: "/api/v1/documents/{doc_id}/reprocess" | "/api/v1/documents/{doc_id}/retry",
+  id: string,
+): Promise<Document> {
+  return apiFetch(apiPath(path, { doc_id: id }), { method: "POST" });
+}
+
+export function reprocessDocument(id: string): Promise<Document> {
+  return documentAction("/api/v1/documents/{doc_id}/reprocess", id);
+}
+
+export function retryDocument(id: string): Promise<Document> {
+  return documentAction("/api/v1/documents/{doc_id}/retry", id);
+}
+
+export function archiveDocument(id: string): Promise<Document> {
+  return apiFetch(apiPath("/api/v1/documents/{doc_id}", { doc_id: id }), { method: "DELETE" });
+}
+
+export function restoreDocument(id: string): Promise<Document> {
+  return apiFetch(apiPath("/api/v1/documents/{doc_id}/restore", { doc_id: id }), {
+    method: "POST",
+  });
+}
+
+export function decideDuplicate(id: string, body: DuplicateDecision): Promise<DuplicateCandidate> {
+  return apiFetch(apiPath("/api/v1/duplicates/{candidate_id}/decision", { candidate_id: id }), {
+    method: "POST",
+    body,
+  });
+}

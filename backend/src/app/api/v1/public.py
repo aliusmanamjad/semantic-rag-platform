@@ -1,0 +1,68 @@
+"""Config-gated anonymous sessions and session-scoped public chat."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.responses import StreamingResponse
+
+from app.api.deps import (
+    ChatServiceDep,
+    PublicContextDep,
+    public_rate_limiter_dependency,
+    public_session_service_dependency,
+)
+from app.core.rate_limit import RateLimiter, client_ip
+from app.core.security import hash_token
+from app.schemas.chat import PublicSessionRead, RagQueryRequest
+from app.services.public_sessions import PublicSessionService
+
+router = APIRouter(prefix="/public", tags=["public"])
+
+ServiceDep = Annotated[PublicSessionService, Depends(public_session_service_dependency)]
+
+
+@router.post(
+    "/sessions",
+    response_model=PublicSessionRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create public session",
+)
+def create_public_session(
+    request: Request,
+    response: Response,
+    service: ServiceDep,
+    limiter: Annotated[RateLimiter, Depends(public_rate_limiter_dependency)],
+) -> PublicSessionRead:
+    ip = client_ip(dict(request.headers), request.client.host if request.client else None)
+    limiter.check(ip)
+    token, session = service.create(hash_token(ip))
+    settings = request.app.state.settings
+    response.set_cookie(
+        "pubsid",
+        token,
+        max_age=settings.public_session_ttl_hours * 60 * 60,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/",
+    )
+    return session
+
+
+@router.post(
+    "/chat",
+    response_model=None,
+    summary="Public grounded chat stream",
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+def public_chat(
+    payload: RagQueryRequest, context: PublicContextDep, service: ChatServiceDep
+) -> Response:
+    prepared = service.prepare(payload, context)
+    return StreamingResponse(
+        service.stream(prepared, context),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

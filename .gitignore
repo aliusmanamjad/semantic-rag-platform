@@ -1,0 +1,40 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.py[cod]
+.venv/
+backend/.uv-python/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+*.egg-info/
+# node
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+# runtime data: keep folder structure only
+data/documents/*/*
+data/extracted/*
+data/ocr/*
+!data/**/.gitkeep
+# model caches
+.cache/
+hf_cache/
+# editor / os
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log

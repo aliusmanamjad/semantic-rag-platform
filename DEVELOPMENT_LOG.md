@@ -1,0 +1,355 @@
+# DEVELOPMENT_LOG
+
+## 2026-11-28 — Phase 0: Project foundation
+**Completed:** directory skeleton; PRD, AGENTS, ARCHITECTURE, SKILLS, DECISIONS, TRACEABILITY; `.env.example`, `.gitignore`, `docker-compose.yml` (postgres+pgvector, redis, optional ollama), README, `.vscode` settings.
+**Files:** all root docs, `.env.example`, `.gitignore`, `docker-compose.yml`, `README.md`, `.vscode/*`, `.gitkeep` placeholders under `backend/`, `frontend/`, `data/`, `docs/`, `scripts/`.
+**Tests performed (results):**
+- Cross-doc reference check: all FR/NFR/OD/D IDs referenced in any doc exist in PRD/DECISIONS — pass (0 dangling).
+- Lifecycle: all 15 states present in PRD and ARCHITECTURE — pass.
+- `docker-compose.yml` parses as YAML; every `${VAR}` it uses exists in `.env.example` — pass.
+- `.gitignore` (verified in a clean git repo): 40/40 `.gitkeep` tracked; `.env` and files in `inbox/`, `ocr/`, `extracted/` ignored; `.env.example` tracked — pass.
+- TRACEABILITY generated from PRD: 68 requirements, 16 acceptance criteria.
+- **Not run:** `docker compose up` (no Docker daemon in the authoring environment); Mermaid diagrams not render-tested. Verify both locally.
+**Outstanding:** open decisions OD-01…OD-10 (PRD §22); D-007 and D-018 provisional/open; compose not run against a Docker daemon in the authoring environment.
+**Next task:** Phase 1 — backend foundation (FastAPI, config, SQLAlchemy, Alembic + pgvector extension, logging, health/ready). **Awaiting approval.**
+
+## 2026-11-28 — Frontend-first plan
+**Completed:** reviewed all project docs and the empty `backend/`/`frontend/` skeletons; wrote `docs/FRONTEND_FIRST_PLAN.md` (tech stack, contract, F0–F7 work packages, tests, risks, definition of done); proposed D-020…D-022.
+**Files:** `docs/FRONTEND_FIRST_PLAN.md`, `DECISIONS.md`.
+**Tests performed (results):**
+- Registry versions checked via `npm view` (Next 16.4.6, React 19.3.1, Tailwind 4.3.5, TS 7.0.2, Vitest 5.1.2, Playwright 1.65.1, openapi-typescript 7.13.0) — recorded in the plan.
+- Environment: Node v24.14.1, Corepack 0.34.6, Python 3.10.2 (project needs 3.12 via uv), Docker CLI 29.3.1 (daemon not tested), `pnpm` not on PATH — recorded as risks.
+- No code/lint/test run: repository still has no `package.json` or source files.
+**Outstanding:** approval of the plan and D-020…D-022; OD-01…OD-10; backend phases still implement the contract; end-to-end verification deferred until backend exists.
+**Next task:** F0 — frontend tooling & bootstrap. **Awaiting approval.**
+
+## 2026-11-28 — F0: Frontend tooling & bootstrap
+**Completed:** pnpm project-local install (no global packages); pinned `package.json` + `pnpm-lock.yaml` + `pnpm-workspace.yaml`; TS strict config; Next.js App Router shell with design-token CSS; Tailwind v4/PostCSS; ESLint flat config; Prettier; Vitest+RTL setup and one unit test; Playwright config + smoke spec; `/api`, `/health`, `/ready` rewrites via `BACKEND_INTERNAL_URL`; `frontend/.env.example`; README dev instructions; D-023 version pins.
+**Files:** `frontend/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `next.config.ts`, `next-env.d.ts`, `postcss.config.mjs`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.env.example`, `vitest.config.ts`, `vitest.setup.ts`, `playwright.config.ts`, `e2e/smoke.spec.ts`, `src/app/{layout.tsx,page.tsx,globals.css}`, `src/lib/utils.ts`, `src/lib/utils.test.ts`, `.gitignore`, `README.md`, `docs/FRONTEND_FIRST_PLAN.md`, `DECISIONS.md`.
+**Tests performed (results):**
+- `corepack pnpm install` — pass (464 packages, content-addressable store `D:\.pnpm-store\v11`, virtual store `node_modules/.pnpm`; nothing global).
+- `corepack pnpm build` — pass (Next 16.4.6 Turbopack, static `/` and `/_not-found`).
+- `corepack pnpm lint` — pass (after pinning TS 5.9.3 / ESLint 9.39.5).
+- `corepack pnpm typecheck` — pass (strict + `noUncheckedIndexedAccess`).
+- `corepack pnpm test` — pass (1/1 Vitest unit test).
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm peers check` — pass (no peer issues after ESLint 9 pin).
+- Runtime smoke: `pnpm start` served `http://127.0.0.1:3000` → HTTP 200, heading present; server stopped after check.
+- **Not run:** Playwright browsers not installed; e2e suite deferred to a later task with browser install.
+**Outstanding:** OD-01…OD-10; no backend yet, so all real API flows remain unverified; chain browser install + real API integration when backend exists.
+**Next task:** F1 — API contract (`docs/api/openapi.yaml`), generated types, typed client, dev-only MSW. **Gate: approve D-020/D-021 before starting.**
+
+## 2026-11-28 — F1: API contract, typed client & dev mocks
+**Completed:** provisional v1 OpenAPI contract; generated TS types; typed same-origin fetch client (uniform error mapping, `request_id`, Zod body parse, timeout); SSE parser; TanStack Query provider/keys/queries; dev-only MSW handlers and fixtures (off by default, visible banner, unreachable in production); D-020/D-021 accepted; ARCHITECTURE §5/§14/§19 updated with contract location.
+**Files:** `docs/api/openapi.yaml`, `frontend/src/lib/api/{generated.ts,client.ts,schemas.ts,queries.ts,query-keys.ts,query-client.ts,stream.ts,types.ts}`, `frontend/src/mocks/{browser.ts,config.ts,provider.tsx,fixtures.ts,handlers/*}`, `frontend/src/components/dev/mock-banner.tsx`, `frontend/src/app/providers.tsx`, `frontend/{next.config.ts,eslint.config.mjs,.prettierignore,playwright.config.ts,e2e/mock-mode.spec.ts}`, `frontend/public/mockServiceWorker.js`, `AGENTS.md` (generated by Next dev), `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `README.md`.
+**Tests performed (results):**
+- `corepack pnpm generate:api-types` — pass (openapi-typescript 7.13.0).
+- `corepack pnpm lint` — pass.
+- `corepack pnpm typecheck` — pass (strict, no `any`).
+- `corepack pnpm test` — pass (14/14: utils, client incl. timeout, SSE parser, query keys).
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm build` — pass (production bundle contains no mock banner even with `NEXT_PUBLIC_API_MOCKING=true` at build time).
+- Playwright Chromium installed; `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e` — pass (2/2); `NEXT_PUBLIC_API_MOCKING=false corepack pnpm test:e2e` — pass (2/2).
+- Runtime debug: mock mode served `GET /api/v1/auth/me` from the service worker with the fixture user; mock upload fixture stays `VALIDATING` (no fake success).
+**Fixes made during F1:** added `allowedDevOrigins: ["127.0.0.1"]` (Next 16 otherwise blocks the dev HMR client, preventing hydration under Playwright); aliased `msw/browser` for Turbopack SSR resolution; memoized worker start so React Strict Mode's double effect does not call MSW v3 `start()` twice; gave the banner an `aria-label` so role-based queries resolve; moved the mock API assertion into `page.evaluate` because Playwright's API context bypasses service workers.
+**Outstanding:** OD-01…OD-10; backend does not exist yet, so all real API calls still fail without mock mode; no component/feature screens yet; real integration/eval deferred to backend phases.
+**Next task:** F2 — design system & app shells. **Awaiting approval.**
+
+## 2026-11-28 — F2: Design system & app shells
+**Completed:** semantic token palette (light/dark, radius, typography); `next/font` Inter; `next-themes` with hydration-safe toggle; Radix+CVA primitives (button, card, input, textarea, label, select, dialog, dropdown-menu, table, badge, skeleton, tabs, toast, separator, tooltip); app shell/sidebar/topbar/page-header/states; root `not-found.tsx` and `error.tsx`; `/design-system` catalogue; D-024/D-025 accepted; ARCHITECTURE §5/§19 updated.
+**Files:** `frontend/src/app/{globals.css,layout.tsx,providers.tsx,page.tsx,not-found.tsx,error.tsx,design-system/page.tsx}`, `frontend/src/components/{providers/theme-provider.tsx,dev/component-catalogue.tsx,layout/*,ui/*}`, `frontend/src/hooks/use-mounted.ts`, `frontend/e2e/{accessibility.spec.ts,responsive.spec.ts}`, `frontend/package.json`, `pnpm-lock.yaml`, `DECISIONS.md`, `ARCHITECTURE.md`, `TRACEABILITY.md`.
+**Tests performed (results):**
+- `corepack pnpm add --save-exact ...` — pass; all new versions pinned; `corepack pnpm peers check` — pass.
+- `corepack pnpm lint` — pass (after replacing synchronous `setState` in `useMounted` with `useSyncExternalStore`).
+- `corepack pnpm typecheck` — pass (strict).
+- `corepack pnpm test` — pass (20/20: F1 14 + button/badge/states 6).
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm build` — pass (`/`, `/design-system`, `/_not-found` static).
+- `NEXT_PUBLIC_API_MOCKING=false corepack pnpm test:e2e` — pass (7/7 at the F2 gate: axe on `/` and `/design-system`, responsive 375/768/1280, smoke, mock-off banner check).
+**Fixes made during F2:** darkened `--success`/`--warning` light-mode tokens and changed `CardTitle` from `h3` to `h2` after axe reported contrast and heading-order violations; set Playwright to one local worker with 60s test / 120s webServer timeouts because parallel dev-server compilation on the slow D: filesystem caused intermittent timeouts.
+**Outstanding:** product screens still absent; backend still absent; real auth/API flows unverified.
+**Next task:** F3 — authentication flows. **Awaiting approval.**
+
+## 2026-11-28 — F3: Authentication flows
+**Completed:** RHF+Zod login/register forms in `(auth)` route group; generic auth error mapping (no server messages/user enumeration); safe `next` redirect validation; `me` session hook with session status and cookie logout; `NEXT_PUBLIC_REGISTRATION_ENABLED` config gate (D-022 accepted); Next 16 `src/proxy.ts` UX-only guards (D-026 accepted); axe/responsive coverage extended to `/login` indirectly via the auth E2E suite.
+**Files:** `frontend/src/app/(auth)/{layout.tsx,login/page.tsx,register/page.tsx}`, `frontend/src/features/auth/{api.ts,schemas.ts,errors.ts,redirect.ts,login-form.tsx,register-form.tsx,logout-button.tsx,session-status.tsx}`, `frontend/src/hooks/use-session.ts`, `frontend/src/proxy.ts`, `frontend/src/app/page.tsx`, `frontend/src/components/layout/topbar.tsx`, `frontend/e2e/auth.spec.ts`, `frontend/src/features/auth/*.test.ts*`, `frontend/.env.example`, `docs/FRONTEND_FIRST_PLAN.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `TRACEABILITY.md`, `README.md`.
+**Tests performed (results):**
+- `corepack pnpm lint` — pass.
+- `corepack pnpm typecheck` — pass (strict, no `any`).
+- `corepack pnpm test` — pass (26/26: F1 14, F2 6, F3 6).
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm peers check` — pass.
+- `corepack pnpm build` — pass (`/`, `/design-system`, `/login`, `/register`, `/_not-found` static; Proxy listed).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e` — pass (11/11).
+- `NEXT_PUBLIC_API_MOCKING=false corepack pnpm test:e2e` — pass (9 passed, 2 mock-gated skipped); expected `ECONNREFUSED 127.0.0.1:8000` messages occur because no backend exists yet.
+**Fixes made during F3:** used the non-deprecated Next 16 `proxy.ts` convention; waited for the main landmark before axe analysis because MSW readiness delays child rendering; forced one local Playwright worker to avoid slow-filesystem compilation races.
+**Known issue:** Playwright `reuseExistingServer` will reuse a dev server started with a different `NEXT_PUBLIC_API_MOCKING` value; stop any process listening on port 3000 before switching modes. The dev server's shutdown prints an `[ELIFECYCLE] ... exit code 1` after a successful suite; test results remain green.
+**Outstanding:** OD-01…OD-10; backend does not exist, so real cookie auth and authorization matrices remain unverified; F4–F7 not started.
+**Next task:** F4 — user app + chat (SSE, citations, public chat). **Awaiting approval.**
+
+## 2026-11-28 — F4: User app + chat
+**Completed:** dashboard and authenticated chat under `(app)`; grounded chat UI with collapsible conversation sidebar, create/rename/delete, message/source snapshots, citation chips, copy answer, evidence badge, streaming tokens with abort/stop, and loading/empty/error/partial states; SSE client and validated chat mutations under `src/lib/api`; config-gated `/public/chat` with in-memory session-scoped transcript; stateful dev-only chat fixtures; D-027/D-028/D-029 accepted; ARCHITECTURE §5, FRONTEND_FIRST_PLAN, TRACEABILITY, README and DECISIONS updated.
+**Files:** `frontend/src/app/(app)/{layout.tsx,dashboard/page.tsx,chat/page.tsx,loading.tsx,error.tsx}`, `frontend/src/app/(public)/{layout.tsx,public/chat/page.tsx,public/chat/loading.tsx}`, `frontend/src/features/chat/*`, `frontend/src/lib/api/{schemas.ts,types.ts,stream.ts,mutations.ts,queries.ts,generated.ts}`, `frontend/src/mocks/handlers/{auth.ts,chat.ts}`, `frontend/src/lib/config.ts`, `frontend/src/app/page.tsx`, `frontend/src/components/layout/workspace-nav.tsx`, `frontend/.env.example`, `frontend/playwright.config.ts`, `frontend/e2e/{chat.spec.ts,public-chat.spec.ts}`, `frontend/src/features/chat/*.test.ts*`, `frontend/src/lib/api/stream.test.ts`, docs/tracking files.
+**Tests performed (results):**
+- `corepack pnpm lint` — pass.
+- `corepack pnpm typecheck` — pass (strict, no `any`).
+- `corepack pnpm test` — pass (44/44: F1 14, F2 6, F3 6, F4 18).
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm peers check` — pass.
+- `corepack pnpm build` — pass (`/chat`, `/dashboard`, `/public/chat` static; Proxy listed).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e` — pass (19 passed, 1 mock-gated skip).
+- `NEXT_PUBLIC_API_MOCKING=false corepack pnpm test:e2e` — pass (11 passed, 9 mock-gated skips); expected `ECONNREFUSED 127.0.0.1:8000` messages occur because no backend exists yet.
+**Fixes made during F4:** mirrored dev-only auth/public-session cookies for the UX-only proxy; replaced the dynamic mock messages route with a regex handler; made mock SSE delivery deterministic and persisted the fixture answer only when the `done` event is emitted; kept live streamed messages visible after `onDone`; gave copy/status controls stable accessible names; raised Playwright's dev-server timeout for this filesystem.
+**Known issue:** Playwright `reuseExistingServer` will reuse a dev server started with a different `NEXT_PUBLIC_API_MOCKING` value; stop any process listening on port 3000 before switching modes. Real cookie auth, owner-scoped persistence, public-session security, rate limits and grounding remain unverified without the backend.
+**Outstanding:** OD-01…OD-10; backend does not exist yet; F5–F7 not started.
+**Next task:** F5 — admin core (dashboard, KBs, documents, duplicates). **Awaiting approval — do not start.**
+
+## 2026-11-28 — F5: Admin core
+**Completed:** `(admin)` shell with dashboard stats and recent activity; KB CRUD with access-level badges; document library with filters/pagination, drag-drop upload, client-side size/type validation, per-document detail with versions/jobs/extraction, reprocess/retry and inbox scan; duplicate queue with approve/reject and a contract-honest history view; typed admin mutations/queries/query keys; representative dev-only fixtures and stateful handlers; D-030 recorded for the status/history contract limits.
+**Files:** `frontend/src/app/(admin)/{layout.tsx,error.tsx,loading.tsx,admin/*}`, `frontend/src/components/layout/admin-nav.tsx`, `frontend/src/features/{admin,knowledge-bases,documents,duplicates}/*`, `frontend/src/lib/api/{mutations.ts,queries.ts,query-keys.ts,types.ts}`, `frontend/src/lib/config.ts`, `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/handlers/catalog.ts`, `frontend/e2e/admin.spec.ts`, `frontend/.env.example`, `docs/FRONTEND_FIRST_PLAN.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `README.md`.
+**Tests performed (results):**
+- `corepack pnpm lint` — pass.
+- `corepack pnpm typecheck` — pass (strict, no `any`).
+- `corepack pnpm test` — pass (60/60: F1 14, F2 6, F3 6, F4 18, F5 16).
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm peers check` — pass.
+- `corepack pnpm build` — pass (13 routes including `/admin`, `/admin/knowledge-bases`, `/admin/documents`, `/admin/duplicates`, `/admin/documents/[doc_id]`; Proxy listed).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e` — pass (27/27, including admin guard, KB CRUD, upload processing state, document detail, duplicate decision/history and axe).
+- `NEXT_PUBLIC_API_MOCKING=false corepack pnpm test:e2e` — pass (12 passed, 15 mock-gated skips); expected `ECONNREFUSED 127.0.0.1:8000` messages occur because no backend exists yet.
+**Fixes made during F5:** used MSW colon path parameters for ID routes; removed effect-driven form resets by keying dialogs per target; corrected Zod v4 `instanceof` options and query-filter index signatures; fixed admin dashboard E2E to target the activity heading.
+**Known issue:** the provisional contract has no per-decision history endpoint, so the history view shows the authoritative current status plus audit events and states that limitation (D-030). Real auth/authz, persistence, rate limits, ingestion processing and grounding remain unverified without the backend. Playwright `reuseExistingServer` still requires stopping any process on port 3000 before changing `NEXT_PUBLIC_API_MOCKING`.
+**Outstanding:** OD-01…OD-10; backend does not exist yet; F6–F7 not started.
+**Next task:** F6 — admin management & integration info. **Awaiting approval — do not start.**
+
+## 2026-11-28 — B1: Backend foundation
+**Completed:** uv-managed Python 3.12 backend with committed `uv.lock`; single env-driven `Settings`; structured JSON logging with bound request IDs; central error handlers returning the contract `{"error":{"code","message","request_id"}}` shape; SQLAlchemy models for all §11 tables; hand-reviewed Alembic initial migration (pgvector extension, config-derived vector dim, deferred circular FK, HNSW cosine index); ops `/health` + `/ready` service checking DB, Redis, embedding dimension and LLM reachability; local git-ignored `.env` with generated secrets; D-031…D-034 recorded (frontend-first sequence, backend deps/licences, Ollama qwen3:8b, planned website sources).
+**Files:** `backend/{pyproject.toml,.python-version,alembic.ini,uv.lock}`, `backend/src/app/{main.py,api/*,core/*,db/*,schemas/ops.py,services/ops.py}`, `backend/src/rag/domain/{errors.py,__init__.py}`, `backend/migrations/{env.py,script.py.mako,versions/798f270bec6d_initial_schema.py}`, `backend/tests/{conftest.py,unit/*,api/*,integration/*}`, `.env.example`, `.gitignore`, `DECISIONS.md`, `PRD.md`, `ARCHITECTURE.md`, `TRACEABILITY.md`, `README.md`.
+**Tests performed (results):**
+- `uv sync` + `uv lock` — pass (Python 3.12.16 installed project-locally under `backend/.uv-python`; `uv.lock` committed).
+- `uv run ruff check` and `uv run ruff format --check` — pass (36 files).
+- `uv run mypy` — pass (strict, `rag` boundary).
+- `uv run pytest` — pass (12/12: 5 unit, 4 API, 3 integration with real Postgres+Redis and mocked LLM).
+- `uv run alembic downgrade base` → `upgrade head` → `check` — pass; `No new upgrade operations detected`.
+- Runtime smoke: `uvicorn app.main:app` on 127.0.0.1:8000 → `/health` 200 `{"status":"ok"}` with `X-Request-ID`; `/ready` 200 `{"status":"ready"}` with all four checks `ok` (real Ollama `/v1/models`); missing route → 404 with the uniform error body and request ID. Server stopped after check.
+**Fixes made during B1:** added configurable `POSTGRES_CONNECT_TIMEOUT_SEC` (default 5) to both the app engine and Alembic after `psycopg` hung indefinitely resolving `localhost` on Windows; removed a UNIQUE constraint identical to `api_client_kbs` primary key (PostgreSQL silently drops it, causing permanent autogenerate drift) and excluded the hand-written HNSW index from autogenerate via `include_object`.
+**Known issue:** `TestClient` emits a Starlette `httpx` deprecation warning with the resolved FastAPI/httpx versions; it is non-fatal and not part of the app error surface. Website extraction (FR-WEB-01…03, D-034) and all backend product endpoints remain unimplemented.
+**Outstanding:** OD-01…OD-10; B2–B6 (auth, ingestion, PDF/OCR, dedupe, retrieval/chat) and F6/F7 not started.
+**Next task:** B2 — upload/lifecycle and auth contract endpoints. **Awaiting approval — do not start.**
+
+## 2026-11-28 — B2: Auth, catalog, upload lifecycle, duplicates and admin API
+**Completed:** all 19 B2 paths from the provisional contract are implemented and registered under `/api/v1`: registration/login/logout/me with httpOnly access+refresh cookies, KB CRUD with SQL-level visibility, document list/detail/versions/jobs plus 202 upload, inbox scan, reprocess, retry, duplicate listing and append-only decisions, admin stats/users/audit logs. Framework-free domain layer adds lifecycle transitions, filename/PDF helpers and upload validation; ports add a SHA-256 `LocalFileStore` with `*.part` staging and `os.replace`; services add auth, access context, catalog, document lifecycle, duplicates and admin aggregates. Rate limiting is Redis-backed and fails closed; same-origin checking covers every unsafe `/api/v1` request and security headers are set on all responses. No admin is bootstrapped by registration — `python -m app.cli create-admin` prompts and `create-kb` provisions the configured inbox KB. D-035…D-037 recorded.
+**Files:** `backend/src/app/api/{deps.py,v1/{auth,knowledge_bases,documents,duplicates,admin,router}.py}`, `backend/src/app/cli.py`, `backend/src/app/core/{config.py,rate_limit.py,security.py}`, `backend/src/app/schemas/{auth,catalog,documents,duplicates,admin}.py`, `backend/src/app/services/{access,auth,audit,catalog,documents,document_actions,document_lifecycle,duplicates,admin}.py`, `backend/src/rag/domain/{enums,errors,files,lifecycle}.py`, `backend/src/rag/ports/file_store.py`, `backend/src/rag/services/ingestion.py`, `backend/tests/conftest.py`, `backend/tests/{api,unit}/*`, `backend/pyproject.toml`, `backend/uv.lock`, `.env.example`, docs/tracking files.
+**Tests performed (results):**
+- `uv sync` — pass (adds `email-validator` 2.4.0; lockfile refreshed).
+- `uv run ruff check` and `uv run ruff format --check` — pass (70 files).
+- `uv run mypy` — pass (strict, `rag` boundary).
+- `uv run pytest` — pass (36/36: 12 B1 + 24 B2, including real Postgres rollback-per-test, anon/user/admin authz matrix, upload validation, lifecycle transitions, dedupe decisions, upload rate limit, security headers and file-store atomicity).
+- `uv run alembic downgrade base` → `upgrade head` → `check` — pass; no schema drift (B2 adds no migration).
+- Runtime smoke: `uvicorn app.main:app` on 127.0.0.1:8077 → `/health` 200, `/ready` 200 (real Ollama), register → `me` 200, cross-origin logout 403, `/openapi.json` 21 paths. Smoke user removed from the local DB afterwards.
+- CLI smoke: `create-admin` and `create-kb` both succeed; test records removed.
+**Fixes made during B2:** moved fixture truncation inside the TestClient lifespan (`session_factory` is created by `lifespan`); corrected `sanitize_filename` so an existing `.pdf` suffix was not appended twice (found by unit test); replaced unsupported `model_validate(..., update=...)` with `model_validate(...).model_copy(update=...)`; made `document_count` a defaulted computed field so ORM objects validate; added a default to the rate-limiter test double; moved same-origin enforcement to the v1 router so unauthenticated auth endpoints are covered too; renamed the CLI log field `name` → `kb_name` (`LogRecord` reserves `name`); added the missing NFR-SEC-04 security-header middleware after traceability review; duplicate decisions now use compare-and-set so concurrent approvals cannot both succeed.
+**Known issue:** the provisional contract has no `/api/v1/auth/refresh` path, so refresh tokens are hashed/stored and revoked on logout but are not yet exchanged for fresh access tokens; access tokens expire after 15 minutes and the user must sign in again. D-012's "rotating refresh" remains only partially realised until the contract is extended. No processing workers exist yet, so `DISCOVERED`/`PENDING` states never advance in B2 by design (D-037). `email-validator` rejects reserved `.test` domains, so tests use `example.com`. The non-fatal Starlette `httpx` deprecation warning from B1 persists.
+**Outstanding:** OD-01…OD-10; B3–B6 (PDF/OCR, dedupe, retrieval/chat), refresh-rotation contract extension, and F6/F7 not started.
+**Next task (at that gate):** B3 — PDF extraction + OCR. **Approved on 2026-11-28; implemented below.**
+
+## 2026-11-28 — Pre-B3 validation and local source inventory
+**Completed:** revalidated Phase 0/B1/B2 before writing any B3 code. Confirmed Compose infra, backend static checks, migration state, full pytest suite, real-service `/ready`, frontend unit/static checks, and a clean local data reconciliation. Added a repo-local source memory at `docs/LOCAL_SOURCE_INVENTORY.md` recording that there are currently **zero** PDF originals/versions/candidates and **zero** scraped website captures; the two requested website URLs are recorded as `PLANNED_NOT_SCRAPED` with permission checks outstanding. D-038 records the inventory and reserved website-capture layout. Corrected ARCHITECTURE §7, which still described originals as `processed/<sha>.pdf` instead of the actual `data/documents/<sha[:2]>/<sha>.pdf`.
+**Files:** `docs/LOCAL_SOURCE_INVENTORY.md`, `README.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `DEVELOPMENT_LOG.md`, `docs/FRONTEND_FIRST_PLAN.md`.
+**Tests performed (results):**
+- `docker compose config --quiet` — pass; `docker compose ps` — postgres and redis `healthy`.
+- `uv lock --check`, `uv run ruff check src tests migrations`, `uv run ruff format --check src tests migrations`, `uv run mypy`, `uv run alembic check` — pass.
+- `uv run pytest -q` — pass (36/36; only the known Starlette/httpx deprecation warning).
+- Runtime smoke (B2 gate, repeated here for the pre-B3 record): `/health` 200, `/ready` 200 with real Ollama `/v1/models`, 21 OpenAPI paths, cross-origin 403, security headers present; smoke records deleted.
+- CLI smoke: `create-admin` and `create-kb` succeed; test records deleted.
+- Frontend: `corepack pnpm lint`, `typecheck`, `format:check`, `test`, `build` — all pass (60/60 Vitest; production build emits static `/`, `/dashboard`, `/design-system`, `/login`, `/public/chat`, `/register`). Playwright results from F5 remain valid; no frontend source changed in this task.
+- Data/DB inventory: 0 knowledge bases, users, API clients, documents, versions, duplicate candidates and decisions; `data/` contains only `.gitkeep` placeholders. No `*.part` staging files.
+**Fixes made during validation:** corrected the stale storage-path documentation in ARCHITECTURE §7 and the stale `docs/FRONTEND_FIRST_PLAN.md` status line; added B0 to TRACEABILITY and linked the local inventory from README. No runtime code changed.
+**Known issue:** Mermaid diagrams and Playwright/browser rendering were not re-run in this validation pass; no frontend or API code changed since their last green run. Website scraping remains unimplemented and permission-gated (D-034/D-038). The refresh-rotation gap and Starlette warning from B2 persist.
+**Outstanding:** OD-01…OD-10; B3–B6, refresh-rotation contract extension, website-source policy, and F6/F7 not started.
+**Next task (at that gate):** B3 — PDF extraction + OCR. **Approved on 2026-11-28; implemented below.**
+
+## 2026-11-28 — B3: PDF extraction, OCR and normalization
+**Completed:** implemented the approved B3 package. Framework-free value objects (`ExtractionConfig`, `NativePage`, `OcrPage`, `OcrResult`, `SourcePage`, `NormalizedPage`/`NormalizedDocument`) and ports (`PdfExtractor`, `OcrEngine`, `ProcessingQueue`) keep `rag` independent of FastAPI/Celery (D-040). `PyMuPdfExtractor` classifies pages from config thresholds (chars/page, replacement chars, alnum ratio, image coverage); `OcrmypdfEngine` copies only flagged pages into a subset, OCRs them and maps text back to original page numbers; `rag.normalization` writes deterministic per-page/canonical/metadata artifacts. `app.services.ProcessingService` claims VALIDATE/EXTRACT/OCR/NORMALIZE jobs by compare-and-set, commits before every provider call, and leaves DEDUPE…INDEX pending. Upload/reprocess/retry/inbox-scan enqueue after commit. Migration `b612296c8fb0` records OCR language and timestamp on `page_extractions`. Retry now falls back to the latest version when `active_version_id` is unset, so first-upload failures are recoverable (D-041). D-039…D-041 recorded.
+**Files:** `backend/src/rag/domain/{processing,errors}.py`, `backend/src/rag/ports/{__init__,ocr,pdf_extractor,task_queue}.py`, `backend/src/rag/{extraction,ocr,normalization}/*`, `backend/src/rag/services/processing.py`, `backend/src/app/services/{processing,processing_state,processing_store,artifact_paths,document_actions,documents}.py`, `backend/src/app/api/deps.py`, `backend/src/app/main.py`, `backend/src/app/workers/*`, `backend/src/app/core/{config,errors}.py`, `backend/src/app/db/models/catalog.py`, `backend/migrations/versions/b612296c8fb0_*`, `backend/tests/fixtures/{__init__,generate}.py`, `backend/tests/{conftest.py,unit/*,integration/*}`, `backend/pyproject.toml`, `backend/uv.lock`, `.env.example` and all tracking docs.
+**Tests performed (results):**
+- `uv run ruff check` / `ruff format --check` — pass (100 files).
+- `uv run mypy` — strict pass on `src/rag` (22 files); PyMuPDF's incomplete annotations use targeted `type: ignore[no-untyped-call]` comments with reason notes.
+- `uv run --group dev pytest -q` — pass (51/51: 12 B1 + 24 B2 + 15 B3). B3 uses generated digital/scanned/mixed/empty/encrypted/corrupt PDFs and a FakeOcrEngine; the mixed test queries the DB from inside the OCR call to prove no transaction is held. Two real OCR tests run against installed Tesseract 5.5.3 and Ghostscript 10.8.0 (no skips).
+- `uv run alembic upgrade head` → `alembic check` — pass; current revision `b612296c8fb0` (head).
+- Worker import smoke: `processing.run_step` is registered and `broker_url` resolves to local Redis.
+- Real OCR smoke on the scanned fixture: engine `ocrmypdf+tesseract` 16.13.0 returned `SCANNED MEMO 98765` with no warnings; mixed PDF returned only page 2 text.
+- Runtime smoke: `uvicorn app.main:app` on 127.0.0.1:8078 → `/health` 200, `/ready` 200 with real Ollama `/v1/models`, `/openapi.json` 200 with 21 paths; `docker compose config --quiet` passes.
+**Fixes made during B3:** corrected EXTRACT's claimed expected status from `VALIDATING` to `EXTRACTING`; added `OCR_PROCESSING` as the actual claimed state so the documented state machine is honoured; made `fail_step` accept an already-SUCCEEDED job so a failed enqueue cannot mask the original error; removed the unreachable `fail_after_completion` path; fixed first-upload retry (`active_version_id` is null until INDEXED); fixed an import of `ExtractionArtifact` from the wrong module; added the char-distribution threshold required by FR-EXT-02.
+**Known issue:** explicit heading/table structure detection is deferred, so FR-NRM-01 stays partial (no structural markers are invented). Dedicated OCR/index Celery queues, beat inbox scans and the stuck-version sweeper remain planned (§15). PyMuPDF's AGPL/commercial licence still blocks commercial distribution until D-018/OD-10 is resolved. The non-fatal Starlette/httpx deprecation warning persists. Tesseract and Ghostscript were installed locally for the real OCR tests; deployment images must include them.
+**Outstanding:** OD-01…OD-10; B4–B6, refresh-rotation contract extension, website-source policy, F6/F7 and the deferred normalization structure work.
+**Next task:** B4 — duplicate detection. **Approved on 2026-11-28; implemented below.**
+
+## 2026-11-28 — B4: duplicate detection and review
+**Completed:** implemented the approved B4 package. Framework-free `rag.dedupe` computes a case-folded/whitespace-collapsed SHA-256 fingerprint, deterministic 5-word-shingle MinHash signatures and Jaccard estimates; `rag.services.detect_duplicates` compares one normalized version with caller-supplied candidates and returns the strongest match per matched version (L1 > L2 > L3). `app.services.dedupe_store` selects candidates **in SQL** from other non-rejected/non-failed versions in the same KB and persists the signature plus only new candidates. `ProcessingService` now runs `DEDUPE` after `NORMALIZE`, moving the version to `REVIEW_REQUIRED` on any hit and to `APPROVED` otherwise; `text_sha256` now stores the B4 content fingerprint. `DuplicateService.decide` finalizes the source once all its candidates are decided: any rejection → `REJECTED`, otherwise → `APPROVED`. D-042/D-043 recorded. No schema migration or new dependency was needed.
+**Files:** `backend/src/rag/domain/dedupe.py`, `backend/src/rag/dedupe/*`, `backend/src/rag/services/{dedupe,__init__}.py`, `backend/src/app/services/{dedupe_store,processing,processing_state,artifact_paths,duplicates}.py`, `backend/src/app/core/config.py`, `backend/tests/fixtures/generate.py`, `backend/tests/unit/test_b4_dedupe.py`, `backend/tests/integration/{b4_support,test_b4_orchestration,test_b4_review}.py` and all tracking docs.
+**Tests performed (results):**
+- `uv run ruff check` / `ruff format --check` — pass (110 files).
+- `uv run mypy` — strict pass on `src/rag` (27 files).
+- `uv run --group dev pytest -q` — pass (65/65: 12 B1 + 24 B2 + 15 B3 + 14 B4). B4 uses four new deterministic PDF fixtures for exact, renamed-bytes, near-duplicate and same-topic cases, plus KB-isolation, multi-candidate review, append-only history and failed-step retry tests.
+- `uv run alembic check` — pass; current revision remains `b612296c8fb0` (head). The existing JSON `minhash` column is reused, so no migration was generated.
+- Runtime unchanged: no new API path; B4 reuses the 21 registered paths and the existing Celery `processing` queue.
+**Fixes made during B4:** an initial test expected the first of two identical files to stay approved although both were already in the KB — corrected to process the first before uploading the second, matching the real sequential flow. Review finalization initially missed the newest decision because sessions are created with `autoflush=False`; an explicit `flush()` now makes the decision visible to the finalization query. The 351-line integration test was split into a shared support module and two focused test files to respect the <300-line rule. A final orchestration check found that `NORMALIZE` did not enqueue `DEDUPE`; the worker chain would have stopped at `DUPLICATE_CHECK`, so the enqueue was added and covered by an integration assertion.
+**Known issue:** L1 is evaluated at `DEDUPE` rather than at intake (the SHA is still captured at intake and immutable). MinHash is stored as a JSON integer array rather than the `bytea` originally sketched in ARCHITECTURE §9; the architecture text now reflects the applied B1 schema (D-042). Revisions of the same policy are flagged for review as intended; explicit heading/table structure detection, dedicated OCR/index queues, refresh rotation and PyMuPDF's licence question remain open.
+**Outstanding:** OD-01…OD-10; B5–B6, refresh-rotation contract extension, website-source policy, F6/F7 and the deferred normalization structure work.
+**Next task:** B5 — chunking. **Approved on 2026-11-28; baseline verified below, then implemented.**
+
+## 2026-11-28 — Pre-B5 baseline verification
+**Completed:** before starting B5, re-verified all previously approved work (Phase 0; F0–F5; B0–B4) and corrected stale documentation found by an independent read-only audit. Backend checks: `uv lock --check`, `ruff check`, `ruff format --check`, strict `mypy`, `uv run --group dev pytest -q` (65 passed), `alembic downgrade base` → `upgrade head` → `check`, TestClient `/health` 200, `/ready` 200 with live Ollama, 21 OpenAPI paths, Celery `processing.run_step` import, and `docker compose config --quiet`. Frontend checks: `pnpm lint`, `typecheck`, `vitest` (60/60), `format:check`, API type regeneration hash-stable, `next build`, Playwright mock-on (26 passed/1 skipped) and mock-off (12 passed/15 skipped, process exit 0). Documentation corrections removed stale B1/B3-only wording, updated D-020/D-034/D-042 references, FR-ING/FR-ADM traceability, and the frontend plan's next-task lines. No code behaviour changed during this verification pass.
+**Known issue:** mock-off Playwright logs a noisy `[WebServer] [ELIFECYCLE] Command failed with exit code 1` during dev-server shutdown on Windows, but Playwright reports exit code 0 and all active tests pass; it is a teardown artifact, not a test failure. The historical Starlette/httpx deprecation warning, website-source policy, refresh rotation, dedicated queues, F6/F7 and licence questions remain open.
+**Next task:** B5 — chunking. **In progress.**
+
+## 2026-11-28 — B5: page-aware chunking
+**Completed:** implemented the approved B5 package. Framework-free `rag.domain.chunking` adds `ChunkConfig`, `ChunkSource` and `Chunk`; `rag.chunking.splitter` recursively splits normalized pages on configured separators, packs segments with bounded overlap, trims boundaries and maps character offsets to exact `page_start/page_end` while assigning contiguous `seq`. `rag.services.chunk_version` is the public facade; `app.services.chunk_store` loads normalized page text and replaces one version's chunks atomically. `ProcessingService` now claims/runs `CHUNK` via compare-and-set, enqueues it on auto-approval and on a clean review sweep (including `DuplicateService.decide` after commit), and moves the document to `EMBEDDING` without enqueuing `EMBED` (B6 owns it). `CHUNK_SEPARATORS` is a pipe-separated ordered list where `\n` is a newline and `\s` is a space, avoiding dotenv ambiguity; no new dependency or migration. D-044 recorded.
+**Files:** `backend/src/rag/domain/chunking.py`, `backend/src/rag/chunking/*`, `backend/src/rag/services/{chunking,__init__}.py`, `backend/src/app/core/config.py`, `backend/src/app/services/{chunk_store,processing,processing_state,duplicates}.py`, `backend/src/app/api/deps.py`, `backend/pyproject.toml`, `.env.example`, `backend/tests/unit/test_b5_chunking.py`, `backend/tests/integration/test_b5_chunking.py`, `backend/tests/eval/*` and all tracking docs.
+**Tests performed (results):**
+- `uv run ruff check` / `ruff format --check` — pass (119 files).
+- `uv run mypy` — strict pass on `src/rag` (31 files).
+- `uv run --group dev pytest -q` — pass (79/79: 12 B1 + 24 B2 + 15 B3 + 14 B4 + 14 B5).
+- `uv run --group dev pytest -q -m eval` — pass (1/1; three deterministic chunking cases: single page, two-page hand-off, empty page skipped). This is the chunking eval required by AGENTS §10; retrieval hit@k/MRR/no-answer eval remains B6/B7 (NFR-TST-02).
+- `uv run alembic check` and `uv lock --check` — pass; head remains `b612296c8fb0`. No new API path; the 21 registered paths and Celery `processing.run_step` are unchanged.
+**Fixes made during B5:** the first page-mapping test assumed both chunks started on different pages, but trailing overlap legitimately keeps both starts on page 1 — the test now asserts the cross-page `page_end` and adds a zero-overlap case for a page-2 start. The first retry integration run failed because `retry` re-enters `CHUNKING`, which was not in the claim's expected states; `CHUNK` now accepts `CHUNKING` alongside `APPROVED`/`FAILED`, matching the other retryable steps. Two B4 queue assertions were updated for the new `DEDUPE → CHUNK` enqueue. Final hardening rejects cross-version chunks in `persist_chunks`; a read-only documentation audit then corrected the local inventory's post-B5 snapshot label and no-scraping range, the `.env.example` decision citation and the D-034 range. The full suite was rerun after the hardening change.
+**Chunking eval record (2026-11-28):** config size 90 / overlap 10 / separators `["\n\n", "\n", ". ", " "]`. Cases: `single-policy-page` → 3 chunks, pages {1}; `two-page-hand-off` → 4 chunks, pages {1,2}; `empty-page-skipped` → 1 chunk, page {2}. All assertions passed (size bound, contiguous sequence, page containment, marker coverage). No retrieval metrics are claimed because no vectors or LLM exist yet.
+**Known issue:** B5 intentionally ends approved documents at `EMBEDDING` with no `EMBED` job queued; B6 must add that enqueue before documents can reach `INDEXED`. The historical Starlette/httpx warning, website-source policy, refresh rotation, dedicated queues, F6/F7 and licence questions remain open.
+**Next task:** B6 — embeddings, vector store and retrieval. **Approved on 2026-11-29; baseline verified before implementation.**
+
+## 2026-11-29 — B6: embeddings, indexing and filtered retrieval
+**Completed:** implemented the approved B6 package. Framework-free `rag.domain.embedding`/`rag.domain.retrieval` add config-driven value objects; `rag.ports` adds `EmbeddingProvider` and `VectorStore`; `rag.embeddings.iter_embedded_batches` yields validated vectors in configured batches and `rag.retrieval.rank_candidates` applies threshold/top-k deterministically, both exported through `rag.services`. `app.services.embedding_provider` lazily loads the configured sentence-transformers model, applies configurable `query:`/`passage:` prefixes, validates model/dimension and retries only transient `ServiceUnavailableError` with tenacity jitter. `app.services.PgVectorStore` clears other-model vectors for a version, upserts only missing chunks per batch, and searches with SQL filters for allowed KBs, current model, `INDEXED` status and `documents.active_version_id`; `hnsw.ef_search` is set per transaction. `CHUNK` now enqueues `EMBED`; `EMBED` enqueues `INDEX`; `INDEX` verifies chunk/embedding counts before setting `INDEXED` and switching the active pointer. A failed `INDEX` retries through `EMBED`, and retry recreates consumed downstream jobs. No LLM call or API route was added (D-045/D-046/D-047).
+**Files:** `backend/src/rag/{domain/embedding.py,domain/retrieval.py,embeddings/*,retrieval/*,ports/embedding.py,ports/vector_store.py,services/embedding.py,services/retrieval.py,services/__init__.py}`, `backend/src/app/{core/config.py,main.py,api/deps.py,services/embedding_provider.py,services/vector_store.py,services/retrieval.py,services/processing.py,services/processing_state.py,services/document_actions.py,workers/providers.py}`, `backend/{pyproject.toml,uv.lock}`, `.env.example`, `backend/tests/{b6_support.py,unit/test_b6_*.py,integration/test_b6_*.py,eval/*}` and all tracking docs.
+**Tests performed (results):**
+- `uv lock --check`, `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` — pass; strict mypy covers all 41 `rag` source files.
+- `uv run --group dev pytest -q` — pass (98/98: 79 prior + 19 B6: 11 unit, 4 indexing integration, 3 retrieval integration, 1 eval).
+- `uv run --group dev pytest -q -m eval` — pass (2/2: chunking and retrieval eval sets).
+- `uv run alembic check` — pass; head remains `b612296c8fb0`, no migration added. TestClient route count remains 21; Celery `processing.run_step` import unchanged.
+**Retrieval eval record (2026-11-29):** config top_k 3 / min_score 0.30 / ef_search 64 / context_max_chars 6000. Cases: `direct-hit` relevant chunk at rank 1 → hit@3 1, RR 1.0; `synonym-at-two` relevant chunk at rank 2 → hit@3 1, RR 0.5; `no-evidence` scores below threshold → empty result, correct no-answer. Aggregate over answerable cases: hit@3 1.0, MRR 0.75; no-answer accuracy 1/1. Deterministic fake vectors are used; real-model quality calibration remains OD-01/OD-08.
+**Fixes made during B6:** the first adapter passed `passage:` prefixes twice (framework-free service and adapter); prefixes now live only in the provider, matching D-007. The retry audit found that a failed `INDEX` re-queued a check that could not repair missing embeddings, so it now retries through `EMBED`; retry also recreates consumed downstream jobs, otherwise the fresh `EMBED` had no pending `INDEX` job to hand off to. Full-vector atomic replacement was replaced with per-batch upserts so a second-batch failure leaves the first batch persisted and the retry only fills missing chunks. Formatting and strict zip checks were applied before the final full run.
+**Verification note:** the first final full-suite run reported one non-reproducible teardown `OperationalError` (`server closed the connection unexpectedly`) in `test_unsupported_step_is_rejected`; all assertions passed, Docker reported both Postgres and Redis healthy, and an immediate full rerun was green (98/98). The eval-only rerun was also green (2/2). This is recorded rather than hidden; monitor for recurrence.
+**Known issue:** a change to `EMBEDDING_MODEL`/`EMBEDDING_DIM` requires an explicit reprocess/re-embed of affected documents; no automatic fleet-wide model migration exists. The real embedding model is loaded lazily, so readiness verifies config vs column dimension and inference verifies actual model dimension on first use. Chat/LLM generation, prompt delimiting, citations, public sessions, API keys, refresh rotation, website sources, dedicated queues, PyMuPDF licence, F6/F7 and the historical Starlette/httpx warning remain open.
+**Next task:** B7 — LLM/chat generation and grounded answers. **Awaiting approval.**
+
+## 2026-11-29 — B7: grounded answers, streaming chat, public sessions and API keys
+**Completed:** implemented the approved B7 package. Framework-free `rag.domain.answer`/`rag.domain.llm` add `AnswerConfig`, `AnswerSource`, `ChatTurn`, `EvidenceLevel`, `RagAnswer`, `RagEvent` and the `LlmProvider` port; `rag.prompts` holds versioned `answer-v1.txt`, `no-answer-v1.txt` and `rewrite-v1.txt`; `rag.answers.AnswerService` delimits trusted instructions, history and untrusted evidence, validates/strips citations and returns uncertainty without an LLM call when retrieval has no evidence. `app.services.llm_provider` is one config-driven OpenAI-compatible streaming adapter with pre-stream-only tenacity retries and no content logging. `ChatService.prepare` persists the user turn, optionally rewrites a follow-up, retrieves evidence and releases every DB session before generation; `stream` emits the D-028 SSE literals and persists `COMPLETE`/`INCOMPLETE` assistant turns on success, error or disconnect. Conversation/message, public-session, public-chat and API-client routers/services are owner- or grant-scoped in SQL; `pubsid` and API keys are hashed at rest and public transcripts stay process-local (D-048…D-051).
+**Files:** `backend/src/rag/{domain/answer.py,domain/llm.py,answers/*,ports/llm.py,prompts/*,services/answer.py,services/__init__.py}`, `backend/src/app/{core/config.py,main.py,api/deps.py,api/v1/*,core/rate_limit.py,services/*,schemas/chat.py}` and `backend/tests/{b7_support.py,unit/test_b7_*.py,api/test_b7_chat.py,eval/*}` plus all tracking docs, `.env.example`, README and the provisional OpenAPI contract. No schema migration was added.
+**Tests performed (results):**
+- `uv lock --check`, `uv run ruff check src tests migrations`, `uv run ruff format --check src tests migrations`, `uv run mypy`, `uv run alembic check` — pass; migration head remains `b612296c8fb0`.
+- `uv run pytest -q --tb=short --show-capture=no` — pass (116/116: 98 prior + 18 B7: 6 unit, 11 API, 1 answer eval).
+- `uv run pytest -q -m eval --tb=short --show-capture=no` — pass (3/3: chunking, retrieval and grounded-answer eval sets).
+- `uv run python -c ...` — 29 OpenAPI paths registered and Celery `processing.run_step` importable.
+- Frontend `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm test` — pass (60/60 vitest tests); no frontend code changed and generated types are unchanged because security metadata does not alter operation shapes.
+**Answer eval record (2026-11-29):** config `RAG_PROMPT_VERSION=v1`, context 2000 chars, 4 history turns, `temperature=0.1`, `max_tokens=100`. Cases: `grounded-citation` → `GROUNDED`, one LLM call, valid citation retained; `no-evidence` → `NO_EVIDENCE`, zero LLM calls; `invalid-citation` → invented label stripped and `UNCERTAIN`; `injection-in-evidence` → document text stays inside `<evidence>` delimiters and the answer remains grounded; `followup-rewrite` → history rewrites the standalone question before retrieval/generation. Thresholds recorded in D-051. Deterministic fake LLM streams are used; real `qwen3:8b`/cloud quality calibration remains OD-01/OD-02/OD-08.
+**Fixes made during B7:** restored the missing `AnswerService` facade alias; framed Pydantic SSE events as wire strings instead of yielding objects; mapped Pydantic computed fields into chat read schemas; replaced `session.scalar(session.query(...))` with SQLAlchemy 2 scalar selects; made per-conversation message timestamps monotonic so random UUIDs cannot reorder a turn; fed the rewritten standalone question into retrieval and generation; added an explicit stream timeout to the LLM adapter; rate-limited public-session creation; and handled `GeneratorExit` so a disconnected stream persists an incomplete assistant message instead of leaving no assistant turn. The provisional contract now declares `CookieAuth`, `PublicSession` and `ApiKeyAuth`.
+**Known issue / deferred:** public transcripts remain process-local for the active session only (D-029) and are lost on restart. Refresh rotation/reuse detection (D-036), website sources (post-B7; D-034), dedicated queues, PyMuPDF licence (D-018), F6/F7 frontend hardening, real-model eval calibration and the historical Starlette/httpx warning remain open. No real PDF has been ingested locally; B1–B7 verification used generated fixtures, real Postgres/pgvector and swappable fake providers.
+**Gate status:** B7 implementation and internal checks were green and the gate was accepted by the user on 2026-11-29. No commit or push has been performed. Next approved task is live-chat end-to-end verification only (D-052).
+
+## 2026-11-29 — Read-only audit correction: documentation and verification status
+**Found:** README and `docs/FRONTEND_FIRST_PLAN.md` still said B7 awaited approval and named B7 as the next task; Compose status was described ambiguously; `TRACEABILITY.md` had an outdated 21-path OpenAPI claim and marked some acceptance criteria complete without a named test covering the full criterion. Read-only verification used document/config inspection plus the exact checks listed below; no live browser E2E was run and D-052 was not executed.
+
+**Corrected:** README now states B7 implemented/accepted, D-052 as the next approved live-chat-only task (not complete), F6/F7 deferred, open refresh rotation/website ingestion/dedicated queues/PyMuPDF licensing/real-model calibration, and that the project is not MVP-complete. The frontend plan now marks F0–F5 and B1–B7 complete, removes stale B7-approval language, and keeps D-052 active. Compose documentation in README, ARCHITECTURE and the Compose file header now states only PostgreSQL+pgvector, Redis and optional Ollama exist; API, migration, worker, beat and frontend services remain unimplemented. Traceability keeps FR-UI-03 partial with named passing F4/B7 SSE/persistence tests, updates FR-API-01 to `test_b7_contract_paths_are_registered` (29 paths), and downgrades AC-09/AC-12/AC-13 to partial because cross-session, logout/login and public/API-key limit verification lacks named passing tests; the failing grounded success-path test is recorded rather than cited as support. AC-01/AC-04/AC-06/AC-14, NFR-TST-01/NFR-TST-02/NFR-PRF-01, FR-ADM-01/02/03, FR-UI-01, FR-AUTH-03, FR-API-03 and F6–F7 remain open/partial as recorded.
+
+**Secret/environment check:** the workspace has no `.git` metadata, so actual tracked-file status could not be queried; a temporary Git repository using this `.gitignore` showed `.env` ignored by `.gitignore:2` and `.env.example` not ignored. `.env.example` has blank values for `POSTGRES_PASSWORD` and `JWT_SECRET`; a redacted scan of docs/root config/backend/frontend source found no non-placeholder secret assignments. No secret value was copied into source comments, reports or docs. If local `.env` values were exposed or reused outside this machine, they should be rotated; values were not changed or committed.
+
+**Verification results (exact commands):**
+- `docker compose config --quiet` — pass (no output).
+- `docker compose ps` — pass; `semantic-rag-postgres-1` (pgvector/pgvector:pg16) and `semantic-rag-redis-1` (redis:7-alpine) healthy; no API/migration/worker/beat/frontend Compose services.
+- `uv lock --check` — pass; `uv run ruff check src tests migrations` — pass after removing an unused import from the test-only live-chat harness; `uv run ruff format --check src tests migrations` — pass after formatting the same harness string; `uv run mypy` — pass (50 source files); `uv run alembic check` — pass (no new upgrade operations).
+- `uv run pytest -q` — **failed (2/116)**: `test_rag_chat_streams_grounded_answer_and_persists_messages` expects one `token` frame but the current stream emits multiple incremental tokens; `test_forwarded_host_is_ignored_by_default` receives 404 because public chat is disabled in that test fixture rather than the expected 403. These are known stale test expectations/setup from the uncommitted live-chat task and were not changed here.
+- `corepack pnpm lint` — pass; `corepack pnpm typecheck` — pass; `corepack pnpm format:check` — pass; `corepack pnpm test` — pass (59/59); `corepack pnpm build` — pass (13 static pages generated).
+
+**Change scope:** documentation/status corrections, a Compose comment, and non-behavioural lint/format cleanup in `backend/tests/fixtures/live_chat_harness.py` only. No runtime, API, database-schema or product-feature behavior was changed; no commit or push was made.
+
+**Gate status:** D-052 remains the next approved live-chat end-to-end task and is not complete. No MVP acceptance or live-chat E2E completion is claimed.
+
+## 2026-11-29 — D-052: live chat end-to-end verification
+**Completed:** the approved live-chat-only gate is complete. The existing authenticated and public chat UI was pointed at the real FastAPI app with MSW disabled and verified through deterministic fixtures: a public indexed KB/document/chunk plus scripted embedding and LLM ports seeded into real PostgreSQL/pgvector and Redis. SSE tokens, sources, grounded citations, follow-up messages, persistence across reload, a real `SERVICE_UNAVAILABLE` SSE error with an incomplete assistant turn, and public-session isolation were all exercised in Chromium. The fixture answer is verification data only, not product data.
+
+**Fixes made during D-052:** `settings_dependency` now reads `request.app.state.settings` so the origin guard honours the app under test/run rather than cached global settings (D-053); test settings explicitly fix `trust_proxy_headers=False`; the B7 SSE test accepts multiple incremental `token` frames; the live origin test enables public sessions before asserting forwarded-host rejection; the live harness flushes the seeded KB before dependent rows and uses the fixture filename as the document title; the live E2E spec uses an accepted email domain, a retention question to reach the scripted error path, and a message-count locator for the persisted conversation. No product feature was added beyond the settings-source correction.
+
+**Verification results (exact commands):**
+- `uv lock --check` — pass; `uv run ruff check src tests migrations` — pass; `uv run ruff format --check src tests migrations` — pass (167 files); `uv run mypy` — pass (50 source files); `uv run alembic check` — pass.
+- `uv run pytest -q` — pass (116/116); `uv run pytest -q -m eval` — pass (3/3).
+- `corepack pnpm lint` — pass; `corepack pnpm typecheck` — pass; `corepack pnpm format:check` — pass; `corepack pnpm test` — pass (59/59); `corepack pnpm build` — pass (13 static pages).
+- Harness seed: `PUBLIC_CHAT_ENABLED=true TRUST_PROXY_HEADERS=true COOKIE_SECURE=false uv run python -m tests.fixtures.live_chat_harness` — pass.
+- Harness server: `PUBLIC_CHAT_ENABLED=true TRUST_PROXY_HEADERS=true COOKIE_SECURE=false uv run uvicorn tests.fixtures.live_chat_harness:create_live_app --factory --host 127.0.0.1 --port 8000` — started; `/health` returned `{"status":"ok"}`.
+- Live E2E: `LIVE_CHAT_E2E=1 NEXT_PUBLIC_API_MOCKING=false NEXT_PUBLIC_PUBLIC_CHAT_ENABLED=true corepack pnpm test:e2e --grep "live chat"` — pass (3/3: authenticated stream/citations/follow-up/reload persistence, real SSE error, public citation and session isolation).
+
+**Known issue:** the persisted conversation title remains `New chat` because the UI creates the conversation before the first question, so backend `title_for` is only used when `conversation_id` is null. Persistence itself is proved via message count and assistant turns; title derivation remains a separate refinement. No real PDF original, cloud LLM or real-model quality calibration was used. F6/F7, D-036 refresh rotation, website sources, dedicated queues, PyMuPDF licensing, AC-12 logout/login re-authentication and MVP acceptance remain open.
+
+**Gate status:** D-052 is complete at the gate; no further task is approved. No commit or push was made.
+
+## 2026-11-29 — D-036: refresh rotation and reuse detection
+**Completed:** the approved D-036 task is complete. `POST /api/v1/auth/refresh` is added to the backend and provisional contract. `AuthService.refresh` row-locks the presented token hash, rejects unknown/expired tokens, revokes the family for inactive users, rotates an active token within the same family in one transaction, and records `REFRESH_REUSE_DETECTED` plus family revocation when an already-revoked token is replayed. The route is rate-limited and covered by the router-level same-origin guard, and it sets the rotated httpOnly cookies through the existing cookie helper. The browser now retries one 401 through `apiFetch` and `streamSse`, deduplicates concurrent refreshes, and never reads the httpOnly cookies. Auth/login/register/logout and public routes are excluded from refresh retry. D-054 records the design; FR-AUTH-03 is now complete and the API has 30 registered paths.
+
+**Files:** `backend/src/app/services/auth.py`, `backend/src/app/api/v1/auth.py`, `backend/tests/api/test_auth.py`, `backend/tests/api/test_b7_chat.py`, `docs/api/openapi.yaml`, `frontend/src/lib/api/generated.ts`, `frontend/src/lib/api/client.ts`, `frontend/src/lib/api/stream.ts`, `frontend/src/lib/api/client.test.ts`, `frontend/src/lib/api/stream.test.ts`, `frontend/src/mocks/handlers/auth.ts`, `frontend/e2e/auth.spec.ts`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `README.md`, `docs/FRONTEND_FIRST_PLAN.md`, `DEVELOPMENT_LOG.md`.
+
+**Verification results (exact commands):**
+- `uv lock --check` — pass.
+- `uv run ruff check src tests migrations` and `uv run ruff format --check src tests migrations` — pass (167 files).
+- `uv run mypy` — pass (50 source files).
+- `uv run alembic check` — pass; no schema migration was needed.
+- `uv run pytest --override-ini addopts= -q` — pass (125/125: includes rotation, replay/family revocation, missing cookie, rate limit and cross-origin refresh cases).
+- `uv run pytest --override-ini addopts= -q -m eval` — pass (3/3).
+- `corepack pnpm generate:api-types` — pass; refresh path generated into `src/lib/api/generated.ts`.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm format:check` — pass.
+- `corepack pnpm test` — pass (63/63: 22 files, including JSON retry, failed-refresh, credential-exclusion and unauthorized-SSE retry cases).
+- `corepack pnpm build` — pass (13 static pages).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e --grep "rotates an expired"` — pass (1/1 mock expiry recovery).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e` — pass (27 passed, 4 skipped with one Playwright worker; skips require `LIVE_CHAT_E2E` or `NEXT_PUBLIC_PUBLIC_CHAT_ENABLED`).
+
+**Known issue:** the browser expiry-recovery E2E uses MSW fixtures, not the real backend; backend rotation/reuse is covered by API tests against the test database, and no live-browser refresh against the real FastAPI app was claimed in this gate. A two-worker Playwright run had one transient `admin document detail` timeout that passed on retry (26 passed, 1 flaky, 4 skipped); the single-worker rerun was clean. Refresh TTL resets on rotation, so this change does not add an absolute session lifetime. Website ingestion (D-034), dedicated queues, PyMuPDF licensing (D-018/OD-10), real-model calibration (OD-01/OD-02/OD-08), retention/performance decisions, F6/F7, AC-12 logout/login proof and MVP acceptance remain open.
+
+**Gate status:** D-036 is complete at the gate; no subsequent task is approved. No commit or push was made.
+
+## 2026-11-29 — UI discoverability (FR-UI-01)
+**Completed:** the approved UI-discoverability task is complete. Anonymous visitors now get explicit **Sign in** and **Create account** actions in the global topbar, with the sign-in link preserving the current path as `next`. Signed-in admins get an **Admin console** shortcut to the existing `/admin` landing page; the shortcut is UX-only and the backend remains the authorization boundary. No PRD, contract, backend, F6, F7 or architecture change was made.
+
+**Files:** `frontend/src/features/auth/session-status.tsx`, `frontend/src/features/auth/session-status.test.tsx`, `frontend/src/mocks/handlers/auth.ts`, `frontend/e2e/auth.spec.ts`, `frontend/e2e/admin.spec.ts`, `TRACEABILITY.md`, `DEVELOPMENT_LOG.md`.
+
+**Verification results (exact commands):**
+- `corepack pnpm lint` — pass.
+- `corepack pnpm typecheck` — pass.
+- `corepack pnpm format:check` — pass.
+- `corepack pnpm test` — pass (66/66: 23 files).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e --grep "anonymous home|admin console"` — pass (2/2).
+- `NEXT_PUBLIC_API_MOCKING=true corepack pnpm test:e2e` — pass (29 passed, 4 skipped with one Playwright worker; skips require `LIVE_CHAT_E2E` or `NEXT_PUBLIC_PUBLIC_CHAT_ENABLED`).
+- `corepack pnpm build` — pass (13 static pages).
+
+**Fixes made during verification:** the mock `/auth/me` and `/auth/refresh` handlers now honour a `mock_signed_out=1` fixture cookie with a contract-shaped 401, so the anonymous E2E does not get silently re-authenticated by the mock refresh handler. The dynamic admin document-detail E2E waits up to 15 seconds for its first heading because the route is compiled on first navigation on this filesystem; the assertion itself is unchanged. A previous full run failed once on that compile delay before the timeout adjustment; the rerun was clean.
+
+**Known issue:** the topbar admin shortcut uses the `role` value returned by `/auth/me` as UX only; it does not grant access. FR-UI-01 remains ◐ because user management and API info pages remain F6. No real-backend browser verification was added in this UI-only task. Website ingestion, dedicated queues, PyMuPDF licensing, real-model calibration, F6/F7, AC-12 logout/login proof and MVP acceptance remain open.
+
+**Gate status:** this UI-discoverability task is complete; no new task is approved by it. No commit or push was made.
+
+## 2026-11-29 — Documents-only expansion spec
+**Completed:** the approved documents-only task records the requested product expansions as future work without changing runtime behaviour. It adds proposed requirement IDs `FR-ADM-04…08`, `FR-SRC-01…03`, `FR-MDL-01`, `FR-CFG-01…02`, `FR-AGT-01…02`, `FR-EMB-01` and `FR-CHT-06`; acceptance criteria `AC-17…AC-26`; open decisions `OD-11…OD-20`; expansion packages `E1…E9`; and decisions `D-055…D-064`. Existing delivered items (common login/sign-up, admin landing page, no-sign-in public chat, topbar auth/admin discoverability, config-driven chunking/embedding and existing admin document flows) are explicitly not re-scoped. F6/F7 remain separate baseline work.
+
+**Files:** `PRD.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `TRACEABILITY.md`, `DEVELOPMENT_LOG.md`. No backend, frontend, contract, generated-type, migration, config fixture or test file was changed.
+
+**Verification results:** documents-only consistency review passed: PRD §20 IDs match TRACEABILITY proposed rows, `AC-17…AC-26` match both documents, `E1…E9` gates align with `OD-11…OD-20`, and `D-055…D-064` align with ARCHITECTURE §25. No executable test, lint, build or migration command was run because no code or contract changed.
+
+**Known issue:** all expansion requirements remain **☐ planned / not implemented**. No document delete, user create/delete/grant/revoke, global processing monitor, KB explorer, chat/query metrics, website or DB source, LLM registry, MCP/agent scheme, embeddable widget or admin cross-user transcript view exists in code. Several items are blocked by privacy, source-policy, metrics-definition or runtime-config decisions. The Git baseline from A1 is still unresolved, so no audit/F6 gate is restarted here. No MVP, production-readiness or deployed-product claim is made.
+
+**Gate status:** this documents-only spec is complete; each E-package needs its own approval and implementation gate. No commit or push was made.
+
+## 2026-11-29 — E1 document archive/restore
+**Completed:** OD-11/D-065 is implemented as the separate E1 gate. Admin-only archive sets `archived_at`/`archived_by` and appends `DOCUMENT_ARCHIVED`; admin-only restore clears them, appends `DOCUMENT_RESTORED`, and returns 409 when the document is not archived. Originals, versions, `status` and `active_version_id` are unchanged. Archived documents are excluded from retrieval, default admin lists, dedupe/processing actions and admin stats in SQL; admin detail and `include_archived` list access remain explicit. The frontend exposes archive/restore actions in the table and detail view plus an archived-view filter, with mock handlers and fixtures updated.
+
+**Files:** `backend/src/app/db/models/catalog.py`, `backend/migrations/versions/d0651f2a3b4c_add_document_archive_fields.py`, `backend/src/app/schemas/documents.py`, `backend/src/app/services/document_actions.py`, `backend/src/app/services/documents.py`, `backend/src/app/services/admin.py`, `backend/src/app/services/vector_store.py`, `backend/src/app/api/v1/documents.py`, `backend/tests/api/test_documents.py`, `backend/tests/api/test_b7_chat.py`, `backend/tests/integration/test_b6_retrieval.py`, `docs/api/openapi.yaml`, `frontend/src/lib/api/generated.ts`, `frontend/src/lib/api/mutations.ts`, `frontend/src/lib/api/mutations.test.ts`, `frontend/src/features/documents/*`, `frontend/src/mocks/fixtures.ts`, `frontend/src/mocks/handlers/catalog.ts`, `frontend/e2e/admin.spec.ts`, and PRD/ARCHITECTURE/TRACEABILITY status updates.
+
+**Verification results:** backend ruff check + format, mypy and the full 128-test pytest suite passed; eval passed 3/3; Alembic `upgrade head`, `downgrade -1`/`upgrade head` and `check` were clean. Frontend OpenAPI types were regenerated; lint, typecheck, format check, Vitest 67/67, mock Playwright 30 passed/4 skipped and `next build` all passed. The first full Playwright run was interrupted when a pre-existing background dev server reached its two-hour timeout mid-suite; a clean rerun with Playwright owning the server passed.
+
+**Known issue:** E1 is archive/restore only; full document CRUD, user privilege changes, cross-user transcripts, operations metrics, website/DB sources, runtime model/config controls, agents and the embeddable widget remain unimplemented. The workspace still has no `.git` directory, so no commit or push was made and the A1 Git baseline remains unresolved. No MVP, production-readiness or deployed-product claim is made.
+
+**Gate status:** E1 is complete at its own gate. E2–E9 remain blocked by their separate decisions and are not authorized by this change.
+
+## 2026-11-29 — Git configuration
+**Completed:** initialized a local Git repository on branch `main` and set `origin` to `https://github.com/aliusmanamjad/lda-AI`. `AUDIT_REPORT.md` now records the updated A1 evidence while preserving the original halted-state finding.
+
+**Verification results:** `git remote -v` shows matching fetch/push URLs; `git check-ignore -v` confirms `.env`, `frontend/node_modules` and `backend/.venv` are ignored; `git status --porcelain=v1` shows only untracked project files. No files were staged.
+
+**Known issue:** the local baseline commit is created by this task with author `aliusmanamjad <usman5534@gmail.com>`. No push was made because the remote may already contain history and requires a deliberate fetch/merge decision. Stage A can resume only after the pushed remote baseline is verified.
+
+**Gate status:** Git remote configuration and the local baseline commit are complete; the remote push gate remains open pending inspection of the GitHub repository.

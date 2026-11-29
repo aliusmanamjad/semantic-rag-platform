@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+
+def make_settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "_env_file": None,
+        "postgres_password": "p@ss/word",
+        "jwt_secret": "unit-test-secret-not-a-real-secret-1234567890",
+    }
+    values.update(overrides)
+    return Settings(**values)
+
+
+def test_database_url_encodes_credentials() -> None:
+    settings = make_settings(postgres_user="rag user", postgres_host="127.0.0.1")
+    assert settings.database_url == (
+        "postgresql+psycopg://rag+user:p%40ss%2Fword@127.0.0.1:5432/rag"
+    )
+
+
+def test_max_upload_bytes_uses_megabytes() -> None:
+    assert make_settings(max_upload_mb=7).max_upload_bytes == 7 * 1024 * 1024
+
+
+def test_invalid_chunk_overlap_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="CHUNK_OVERLAP_CHARS"):
+        make_settings(chunk_size_chars=100, chunk_overlap_chars=100)
+
+
+def test_llm_models_url_is_normalised() -> None:
+    assert make_settings(llm_base_url="http://ollama:11434/v1/").llm_models_url == (
+        "http://ollama:11434/v1/models"
+    )

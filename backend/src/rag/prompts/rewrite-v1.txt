@@ -1,0 +1,10 @@
+Rewrite the final question as a standalone question using only the chat history for context.
+Preserve the language and meaning. Output only the rewritten question.
+
+<chat_history>
+$history
+</chat_history>
+
+<question>
+$question
+</question>

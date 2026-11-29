@@ -1,0 +1,285 @@
+from __future__ import annotations
+
+import os
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.db.enums import DocumentStatus, JobStatus, JobStep, KBAccessLevel, PageClass
+from app.db.models.audit import AuditLog
+from app.db.models.auth import User
+from app.db.models.catalog import (
+    Document,
+    DocumentVersion,
+    KnowledgeBase,
+    PageExtraction,
+    ProcessingJob,
+)
+
+PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
+
+
+def _kb(app: FastAPI, name: str, level: KBAccessLevel = KBAccessLevel.PRIVATE) -> uuid.UUID:
+    with app.state.session_factory() as session:
+        record = KnowledgeBase(name=name, access_level=level)
+        session.add(record)
+        session.commit()
+        session.refresh(record)
+        return record.id
+
+
+def _upload(client: TestClient, kb_id: uuid.UUID, name: str = "guide.pdf") -> dict[str, object]:
+    response = client.post(
+        "/api/v1/documents",
+        files={"file": (name, PDF_BYTES, "application/pdf")},
+        data={"kb_id": str(kb_id)},
+    )
+    assert response.status_code == 202, response.text
+    return response.json()
+
+
+def test_upload_requires_admin_and_valid_pdf(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    regular_user: User,
+    sign_in,
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "Uploads")
+    assert client.post("/api/v1/documents").status_code == 401
+
+    sign_in(regular_user.email)
+    denied = client.post(
+        "/api/v1/documents",
+        files={"file": ("guide.pdf", PDF_BYTES, "application/pdf")},
+        data={"kb_id": str(kb_id)},
+    )
+    assert denied.status_code == 403
+
+    sign_in(admin_user.email)
+    bad = client.post(
+        "/api/v1/documents",
+        files={"file": ("guide.pdf", b"not a pdf", "application/pdf")},
+        data={"kb_id": str(kb_id)},
+    )
+    assert bad.status_code == 400
+
+    created = _upload(client, kb_id)
+    assert created["status"] == "DISCOVERED"
+    assert created["filename"] == "guide.pdf"
+    assert isinstance(created["sha256"], str) and len(created["sha256"]) == 64
+
+    with app.state.session_factory() as session:
+        document = session.get(Document, uuid.UUID(str(created["id"])))
+        assert document is not None
+        versions = session.scalars(
+            select(DocumentVersion).where(DocumentVersion.document_id == document.id)
+        ).all()
+        jobs = session.scalars(
+            select(ProcessingJob).where(ProcessingJob.version_id == versions[0].id)
+        ).all()
+        assert len(versions) == 1
+        assert [job.step for job in jobs] == [step for step in JobStep]
+        assert all(job.status == JobStatus.PENDING for job in jobs)
+
+
+def test_document_visibility_and_detail_shape(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    regular_user: User,
+    sign_in,
+) -> None:
+    app, client = api
+    private_id = _kb(app, "Private docs", KBAccessLevel.PRIVATE)
+    shared_id = _kb(app, "Shared docs", KBAccessLevel.AUTHENTICATED)
+    sign_in(admin_user.email)
+    private_doc = _upload(client, private_id, "private.pdf")
+    shared_doc = _upload(client, shared_id, "shared.pdf")
+    doc_id = uuid.UUID(str(shared_doc["id"]))
+
+    with app.state.session_factory() as session:
+        version = session.scalar(
+            select(DocumentVersion).where(DocumentVersion.document_id == doc_id)
+        )
+        assert version is not None
+        session.add(
+            PageExtraction(
+                version_id=version.id,
+                page_no=1,
+                page_class=PageClass.NATIVE,
+                method="PYMUPDF",
+                char_count=12,
+            )
+        )
+        session.commit()
+
+    sign_in(regular_user.email)
+    listed = client.get("/api/v1/documents")
+    assert listed.status_code == 200
+    ids = {item["id"] for item in listed.json()["items"]}
+    assert str(shared_doc["id"]) in ids
+    assert str(private_doc["id"]) not in ids
+    assert client.get(f"/api/v1/documents/{private_doc['id']}").status_code == 404
+
+    detail = client.get(f"/api/v1/documents/{doc_id}")
+    assert detail.status_code == 200
+    assert detail.json()["page_extractions"][0]["class"] == "NATIVE"
+
+
+def test_reprocess_creates_new_version(
+    api: tuple[FastAPI, TestClient], admin_user: User, sign_in
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "Reprocess")
+    sign_in(admin_user.email)
+    created = _upload(client, kb_id)
+    doc_id = str(created["id"])
+    response = client.post(f"/api/v1/documents/{doc_id}/reprocess")
+    assert response.status_code == 202
+    versions = client.get(f"/api/v1/documents/{doc_id}/versions")
+    assert [item["version_no"] for item in versions.json()] == [1, 2]
+
+
+def test_retry_requires_failed_step(
+    api: tuple[FastAPI, TestClient], admin_user: User, sign_in
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "Retry")
+    sign_in(admin_user.email)
+    created = _upload(client, kb_id)
+    doc_id = uuid.UUID(str(created["id"]))
+    response = client.post(f"/api/v1/documents/{doc_id}/retry")
+    assert response.status_code == 409
+
+    with app.state.session_factory() as session:
+        document = session.get(Document, doc_id)
+        version = session.scalar(
+            select(DocumentVersion).where(DocumentVersion.document_id == doc_id)
+        )
+        assert document is not None and version is not None
+        document.status = DocumentStatus.FAILED
+        document.active_version_id = version.id
+        version.status = DocumentStatus.FAILED
+        job = session.scalar(select(ProcessingJob).where(ProcessingJob.version_id == version.id))
+        assert job is not None
+        job.status = JobStatus.FAILED
+        session.commit()
+
+    retried = client.post(f"/api/v1/documents/{doc_id}/retry")
+    assert retried.status_code == 202
+    assert retried.json()["status"] == "VALIDATING"
+    jobs = client.get(f"/api/v1/documents/{doc_id}/jobs").json()
+    assert len(jobs) == 9
+    assert max(job["attempt"] for job in jobs) == 2
+
+
+def test_archive_is_admin_only_hides_document_and_writes_audit(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    regular_user: User,
+    sign_in,
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "Archive")
+    sign_in(admin_user.email)
+    created = _upload(client, kb_id)
+    doc_id = str(created["id"])
+
+    client.cookies.clear()
+    assert client.delete(f"/api/v1/documents/{doc_id}").status_code == 401
+    sign_in(regular_user.email)
+    assert client.delete(f"/api/v1/documents/{doc_id}").status_code == 403
+    assert client.post(f"/api/v1/documents/{doc_id}/restore").status_code == 403
+
+    sign_in(admin_user.email)
+    archived = client.delete(f"/api/v1/documents/{doc_id}")
+    assert archived.status_code == 200, archived.text
+    body = archived.json()
+    assert body["archived_at"] is not None
+    assert body["archived_by"] == str(admin_user.id)
+    assert body["status"] == created["status"]
+
+    listed = client.get("/api/v1/documents").json()["items"]
+    assert doc_id not in {item["id"] for item in listed}
+    included = client.get("/api/v1/documents", params={"include_archived": "true"}).json()
+    assert doc_id in {item["id"] for item in included["items"]}
+    assert client.get(f"/api/v1/documents/{doc_id}").status_code == 200
+    assert client.post(f"/api/v1/documents/{doc_id}/reprocess").status_code == 409
+    assert client.delete(f"/api/v1/documents/{doc_id}").status_code == 409
+
+    sign_in(regular_user.email)
+    assert client.get(f"/api/v1/documents/{doc_id}").status_code == 404
+    assert client.get("/api/v1/documents", params={"include_archived": "true"}).status_code == 403
+
+    with app.state.session_factory() as session:
+        event = session.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "DOCUMENT_ARCHIVED",
+                AuditLog.target_id == uuid.UUID(doc_id),
+            )
+        )
+        assert event is not None
+        assert event.actor_user_id == admin_user.id
+        versions = session.scalars(
+            select(DocumentVersion).where(DocumentVersion.document_id == uuid.UUID(doc_id))
+        ).all()
+        assert len(versions) == 1
+
+
+def test_restore_clears_archive_marker_and_writes_audit(
+    api: tuple[FastAPI, TestClient], admin_user: User, sign_in
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "Restore")
+    sign_in(admin_user.email)
+    created = _upload(client, kb_id)
+    doc_id = str(created["id"])
+    assert client.delete(f"/api/v1/documents/{doc_id}").status_code == 200
+    assert client.post(f"/api/v1/documents/{doc_id}/retry").status_code == 409
+
+    restored = client.post(f"/api/v1/documents/{doc_id}/restore")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["archived_at"] is None
+    assert restored.json()["archived_by"] is None
+    assert restored.json()["status"] == created["status"]
+    assert client.post(f"/api/v1/documents/{doc_id}/restore").status_code == 409
+    listed = client.get("/api/v1/documents").json()["items"]
+    assert doc_id in {item["id"] for item in listed}
+
+    with app.state.session_factory() as session:
+        event = session.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "DOCUMENT_RESTORED",
+                AuditLog.target_id == uuid.UUID(doc_id),
+            )
+        )
+        assert event is not None
+        assert event.actor_user_id == admin_user.id
+
+
+def test_inbox_scan_only_enqueues_stable_pdfs(
+    api: tuple[FastAPI, TestClient], admin_user: User, sign_in, test_settings
+) -> None:
+    app, client = api
+    _kb(app, test_settings.inbox_default_kb_name)
+    test_settings.inbox_dir.mkdir(parents=True, exist_ok=True)
+    old = test_settings.inbox_dir / "old.pdf"
+    old.write_bytes(PDF_BYTES)
+    young = test_settings.inbox_dir / "young.pdf"
+    young.write_bytes(PDF_BYTES)
+    partial = test_settings.inbox_dir / "copy.part"
+    partial.write_bytes(PDF_BYTES)
+    stale = time.time() - test_settings.inbox_min_file_age_sec - 5
+    os.utime(old, (stale, stale))
+
+    sign_in(admin_user.email)
+    scan = client.post("/api/v1/documents/inbox-scan")
+    assert scan.status_code == 202
+    assert scan.json() == {"enqueued": 1}
+    assert not old.exists()
+    assert young.exists() and partial.exists()
+    assert list(Path(test_settings.documents_dir).glob("*/*.pdf"))
