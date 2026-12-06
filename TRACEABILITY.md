@@ -4,9 +4,9 @@ Requirement → phase → status → code → tests. Update on every completed t
 | ID | Pri | Phase | Status | Implementation | Tests |
 |---|---|---|---|---|---|
 | FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete | Vitest KB schema; Playwright KB CRUD; API `test_kb_crud_requires_admin` |
-| FR-ADM-01 | M | 8 | ◐ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete; F6 UI pending | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
-| FR-ADM-02 | M | 8 | ◐ | Backend user list/role change/deactivate (B2); F6 admin UI pending | API `test_admin_stats_users_and_audit_logs`; F6 Playwright planned |
-| FR-ADM-03 | M | 8 | ◐ | Backend append-only audit log endpoint (B2); F6 admin UI pending | API `test_admin_stats_users_and_audit_logs`; F6 Playwright planned |
+| FR-ADM-01 | M | 8 | ☑ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
+| FR-ADM-02 | M | 8 | ☑ | Backend user list/role change/deactivate (B2) and F6 admin users UI (self-edit blocked, role/status dialog, pagination) | API `test_admin_stats_users_and_audit_logs`; Vitest `user-table.test.tsx`, `users/schemas.test.ts`; Playwright role change folded into F7 |
+| FR-ADM-03 | M | 8 | ☑ | Backend append-only audit log endpoint (B2) with SQL `action`/`target` filters and F6 audit table + filter form | API `test_admin_stats_users_and_audit_logs` (filtered and empty); Vitest `audit-log-table.test.tsx`, `schemas.test.ts` |
 | NFR-REL-01 | M | 3 | ☑ | CAS/idempotent resumable steps and per-step retry (B2–B4), atomic chunk replacement (B5), resumable batched embedding upserts and atomic `INDEXED` after verified counts (B6) | Unit lifecycle tests; B3/B4/B5 retry integration tests; `test_partial_embedding_batches_are_resumed_on_retry`; `test_index_refuses_mismatched_counts_and_retry_recovers` |
 | NFR-OPS-01 | M | 1 | ☑ | B1 JSON logging + request IDs; `/health` and `/ready` (DB, Redis, dim, LLM) | unit error tests; API health/ready tests; integration readiness tests; HTTP smoke |
 | NFR-OPS-02 | M | 1 | ◐ | B1 single env-driven `Settings`, no literals; Compose still needs backend/worker services | config unit tests; `.env.example` key review |
@@ -55,19 +55,19 @@ Requirement → phase → status → code → tests. Update on every completed t
 | FR-AUTH-05 | M | 2 | ☑ | CLI `create-admin` prompts; registration grants only `user`; no default credentials (B2) | CLI smoke; API role assertion |
 | FR-AUTH-06 | M | 2 | ☑ | Redis fixed-window limiter on auth routes, fails closed (B2) | API rate-limit test; unit limiter test |
 | FR-AUTH-07 | F | 2 | ☐ | Future scope (email verification/reset/MFA/SSO) | — |
-| FR-API-01 | M | 7 | ☑ | Versioned `/api/v1`, provisional OpenAPI, uniform error body and public/admin separation (B1–B2/B7) | API tests; `test_b7_contract_paths_are_registered` (30 paths); unit error tests |
-| FR-API-02 | M | 7 | ☑ | Admin-only key issuance with one-time display, SHA-256 storage, KB grants and `X-API-Key` principal on `/rag/chat` (D-013/D-050) | `test_api_client_key_is_scoped_and_revocable`; API-key authz by revocation |
-| FR-API-03 | S | 7 | ☐ | Future integration page; generated OpenAPI is linked by README | — |
+| FR-API-01 | M | 7 | ☑ | Versioned `/api/v1`, provisional OpenAPI, uniform error body and public/admin separation (B1–B2/B7) | API tests; `test_b7_contract_paths_are_registered` (31 paths); unit error tests |
+| FR-API-02 | M | 7 | ☑ | Admin-only key issuance with one-time display, SHA-256 storage, KB grants and `X-API-Key` principal on `/rag/chat` (D-013/D-050); F6 API-keys UI creates/revokes with one-time key card and KB labels | `test_api_client_key_is_scoped_and_revocable`; API-key authz by revocation; Vitest `api-key-table.test.tsx`, `schemas.test.ts` |
+| FR-API-03 | S | 7 | ☑ | F6 `/api-info` page documents base URL, `X-API-Key` auth, OpenAPI JSON link and `/docs` availability; generated OpenAPI is linked by README | Frontend `next build` route list includes `/api-info`; `typecheck`/`lint` green |
 | NFR-PRV-01 | M | 7 | ☐ | Retention values remain pending OD-04; public-session TTL is config-driven | — |
 | NFR-PRV-02 | M | 7 | ☑ | Conversation delete cascades messages and is owner-scoped | `test_conversation_is_owner_scoped` |
 | NFR-PRV-03 | M | 7 | ☑ | No doc text, prompts, API keys or session tokens in logs; LLM adapter logs status only | Code review; adapter test asserts no content logging |
-| NFR-PRV-04 | M | 7 | ☑ | README warns that cloud LLM config sends retrieved text off-premises | README setup note |
+| NFR-PRV-04 | M | 7 | ☑ | README warns that cloud LLM config sends retrieved text off-premises; F6 `/api-info` repeats the provider privacy notice | README setup note; `/api-info` page |
 | NFR-SEC-01 | M | 2 | ☑ | B2 routes, B6 retrieval and B7 chat all authorize server-side; user, public-session and API-client KB visibility is filtered in SQL with 404 for foreign resources | API authz matrices; public isolation test; API-key grant test |
 | NFR-SEC-02 | M | 2 | ☑ | Pydantic boundaries, upload byte cap, sanitized names, `*.part` staging and SHA-256 content-addressed storage (B2) | API upload validation test; unit file-store test |
 | NFR-SEC-03 | M | 2 | ☑ | Redis fixed-window limits on auth (B2), public session/chat and `/rag/chat` API-key/cookie routes (B7) | `test_auth_rate_limit`; public-session rate-limit config review; API chat limiter in `rag_context` |
 | NFR-SEC-04 | M | 2 | ☑ | CORS allow-list, env-only secrets, router-level same-origin guard on unsafe requests and security headers on all responses (B2) | API cross-origin + security-header tests |
-| FR-UI-01 | M | 8 | ◐ | F0–F5 delivered login, register, admin dashboard, KB/document library, upload monitor, duplicate review, document details, dashboard, chat and public chat; UI discoverability adds topbar Sign in/Create account actions for anonymous visitors and an Admin console shortcut for admins; user management/API info remain F6 | Playwright `auth.spec.ts` (anonymous actions, admin shortcut) and existing flows; Vitest `session-status.test.tsx` |
-| FR-UI-02 | M | 8 | ◐ | UI truthful processing status (F5); backend CAS transitions through `INDEXED` (B2–B6); F6 admin UI pending | Vitest status mapping; Playwright upload/detail flows; B3/B4/B5 integration tests; B6 indexing integration tests |
+| FR-UI-01 | M | 8 | ☑ | F0–F6 delivered login, register, admin dashboard, KB/document library, upload monitor, duplicate review, document details, dashboard, chat, public chat, user management, audit log, API keys and API info; topbar Sign in/Create account actions and an Admin console shortcut | Playwright `auth.spec.ts` and existing flows; Vitest `session-status.test.tsx` plus F6 table/schema tests; F7 axe hardening deferred |
+| FR-UI-02 | M | 8 | ☑ | UI truthful processing status (F5); backend CAS transitions through `INDEXED` (B2–B6) | Vitest status mapping; Playwright upload/detail flows; B3/B4/B5 integration tests; B6 indexing integration tests |
 | FR-UI-03 | M | 8 | ☑ | UI complete (F4): sidebar, rename/delete, citations, copy, streaming, empty/loading/error states; B7 SSE/persistence and D-052 mock-off live chat verified | Vitest `stream.test.ts` wire events/abort, `message-bubble.test.tsx` citations/copy/incomplete, `composer.test.tsx`, `schemas.test.ts`; Playwright `chat.spec.ts` mock stream/error/stop; live `live-chat.spec.ts` authenticated stream/citations/persistence, real SSE error and public isolation (3/3); API `test_rag_chat_streams_grounded_answer_and_persists_messages`, `test_llm_failure_streams_error_and_incomplete_message`, `test_disconnect_persists_incomplete_assistant_message` |
 | FR-UI-04 | S | 8 | ◐ | tokens + `next-themes` + theme toggle (F2) | Playwright axe on `/` and `/design-system` |
 | FR-UI-05 | S | 8 | ◐ | token contrast corrected; labelled forms and shell (F2/F3) | Playwright axe + responsive checks + RTL states |
@@ -164,7 +164,8 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 | F3 | ☑ | `(auth)/login`, `(auth)/register`, `src/features/auth/*`, `use-session.ts`, `src/proxy.ts`, registration flag | Vitest auth schemas/errors/redirect/login-form (6) · Playwright validation/UX guard/login+logout/register (4, mock-gated) |
 | F4 | ☑ | `(app)/chat`, `(app)/dashboard`, chat feature modules, SSE/mutation API layer, `(public)/public/chat`, config gates, stateful dev fixtures | Vitest 44/44 total; Playwright mock-on 19 pass/1 skip and mock-off 11 pass/9 skip; axe + mobile + stream/error/stop/public flows |
 | F5 | ☑ | `(admin)` dashboard/KBs/documents/duplicates, upload/inbox/detail actions, admin API facade, stateful dev fixtures, D-030 | Vitest 60/60 total; Playwright mock-on 27 pass and mock-off 12 pass/15 skips; axe + KB CRUD + upload + detail + decision flows |
-| F6–F7 | ☐ | planned in `docs/FRONTEND_FIRST_PLAN.md` | — |
+| F6 | ☑ | `(admin)/admin/{users,audit,api-keys}`, `(app)/api-info`, `src/features/{users,audit,api-keys}/*`, `src/components/layout/pagination.tsx` | Vitest 75/75 total including user/audit/API-key tables + schemas; backend audit `action`/`target` filter test; `next build` 17 routes; Playwright role-change/key-create flows deferred to F7 |
+| F7 | ☐ | planned in `docs/FRONTEND_FIRST_PLAN.md` | — |
 
 ## Post-B7 verification (D-052 / D-036)
 

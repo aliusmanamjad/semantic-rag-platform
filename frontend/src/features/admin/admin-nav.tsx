@@ -9,6 +9,9 @@ const items: SidebarItem[] = [
   { href: "/admin/knowledge-bases", label: "Knowledge bases" },
   { href: "/admin/documents", label: "Documents" },
   { href: "/admin/duplicates", label: "Duplicates" },
+  { href: "/admin/users", label: "Users" },
+  { href: "/admin/audit", label: "Audit log" },
+  { href: "/admin/api-keys", label: "API keys" },
 ];
 
 function activeItem(pathname: string): string | undefined {

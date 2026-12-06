@@ -314,6 +314,14 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Offset" }
+        - name: action
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+        - name: target
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
       responses:
         "200":
           description: Logs
@@ -780,10 +788,14 @@ components:
         offset: { type: integer }
     AuditLog:
       type: object
-      required: [id, actor_user_id, action, target, created_at]
+      required: [id, action, target, created_at]
       properties:
         id: { type: string, format: uuid }
-        actor_user_id: { type: string, format: uuid }
+        actor_user_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null for automated system events.
         action: { type: string }
         target: { type: string }
         metadata: { type: object }

@@ -3,6 +3,7 @@ import type { components, operations } from "./generated";
 export type ApiSchemas = components["schemas"];
 
 export type User = ApiSchemas["User"];
+export type UserPatch = ApiSchemas["UserPatch"];
 export type KnowledgeBase = ApiSchemas["KnowledgeBase"];
 export type KnowledgeBaseWrite = ApiSchemas["KnowledgeBaseWrite"];
 export type Document = ApiSchemas["Document"];
@@ -34,5 +35,6 @@ export type DoneEvent = ApiSchemas["DoneEvent"];
 export type StreamErrorEvent = ApiSchemas["StreamErrorEvent"];
 export type ApiClient = ApiSchemas["ApiClient"];
 export type ApiClientWithKey = ApiSchemas["ApiClientWithKey"];
+export type ApiClientWrite = ApiSchemas["ApiClientWrite"];
 
 export type OperationId = keyof operations;

@@ -353,3 +353,18 @@
 **Known issue:** none for the Git baseline gate. Product expansion work E2–E9 remains blocked by its own decisions; no MVP, production-readiness or deployed-product claim is made.
 
 **Gate status:** Git baseline is committed and pushed. Stage A may resume; no additional task is approved by this Git configuration change.
+
+## 2026-12-06 — S0 baseline reset + F6 admin management & API info
+**Completed:** restored a clean, reproducible baseline on branch `s0/baseline` from `main @ e905a51` without losing prior work (snapshot branches `backup/s0-snapshot-2026-12-04` / `wip/x8-llm-seed` at `46862d2` preserve the pre-reset tree). Added `.gitattributes` (`* text=auto`, LF for source/config, binary rules), normalized 45 tracked text files to LF and set `core.autocrlf=false`. Reconciled the dev DB to baseline head (dropped unreferenced LLM tables, reset `alembic_version` to `d0651f2a3b4c`). Implemented F6: backend audit `action`/`target` SQL filters + test; OpenAPI audit params and nullable `AuditLog.actor_user_id`; regenerated `generated.ts`. Added frontend feature modules `users/`, `audit/`, `api-keys/`, shared `pagination.tsx`, routes `(admin)/admin/{users,audit,api-keys}` and `(app)/api-info`, mutations `updateUser`/`createApiClient`/`revokeApiClient`, Zod page schemas, nav links, `/openapi.json` rewrite, and Vitest coverage. Updated `docs/FRONTEND_FIRST_PLAN.md` (F6 done, F7 deferred), `TRACEABILITY.md`, `AUDIT_REPORT.md` (2026-12-06 Stage A rerun), and wrote the agent-readable `COMPLETION_PLAN.md`.
+
+**Files:** `.gitattributes`, `backend/src/app/api/v1/admin.py`, `backend/src/app/services/admin.py`, `backend/tests/api/test_admin.py`, `docs/api/openapi.yaml`, `frontend/src/lib/api/{types,schemas,queries,mutations,generated}.ts`, `frontend/src/lib/api/schemas.test.ts`, `frontend/src/features/{users,audit,api-keys}/*`, `frontend/src/components/layout/pagination.tsx`, `frontend/src/app/(admin)/admin/{users,audit,api-keys}/page.tsx`, `frontend/src/app/(app)/api-info/page.tsx`, `frontend/src/features/admin/admin-nav.tsx`, `frontend/src/components/layout/workspace-nav.tsx`, `frontend/next.config.ts`, `docs/FRONTEND_FIRST_PLAN.md`, `TRACEABILITY.md`, `AUDIT_REPORT.md`, `COMPLETION_PLAN.md`.
+
+**Verification results:**
+- Backend: `ruff format --check` / `ruff check` pass; `uv run mypy` → 50 files, no issues; `pytest -m "not integration and not eval"` 95 passed; `-m integration` 30 passed; `-m eval` 3 passed.
+- Migrations: `alembic current` = `d0651f2a3b4c (head)`; `alembic check` clean; scratch DB `upgrade head → downgrade base → upgrade head` clean (scratch dropped).
+- Frontend: `pnpm generate:api-types` regenerated; `eslint` exit 0; `tsc --noEmit` clean; `prettier --check` all matched; Vitest 75/75; `next build` 17 routes including `/admin/users`, `/admin/audit`, `/admin/api-keys`, `/api-info`.
+- Contract: `paths` = 31 and `test_b7_contract_paths_are_registered` asserts 31 — in sync.
+
+**Known issues:** F7 hardening (axe/WCAG pass, full Playwright suite, query-key invalidation audit) remains deferred; the F6 role-change/key-create Playwright flows were **not** added or run, and Playwright e2e was not run on this tree. F6 is complete for implementation + unit/API evidence only. Baseline RAG was preserved, not rebuilt. No production-readiness or MVP claim is made.
+
+**Gate status:** S0, Stage A rerun, Stage C (`COMPLETION_PLAN.md`) and F6 are complete at their gates. All changes are **uncommitted** on `s0/baseline`; no commit or push was made. X1 and the X2–X10 packages remain unstarted and require explicit approval.

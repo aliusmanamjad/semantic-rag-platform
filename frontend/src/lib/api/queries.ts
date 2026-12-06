@@ -1,11 +1,14 @@
 import { apiFetch, apiPath, withQuery } from "./client";
 import { queryKeys, type QueryFilters } from "./query-keys";
 import {
+  apiClientListSchema,
+  auditLogPageSchema,
   conversationPageSchema,
   conversationSchema,
   healthSchema,
   messagePageSchema,
   readinessSchema,
+  userPageSchema,
   userSchema,
 } from "./schemas";
 import type { Health, Readiness } from "./schemas";
@@ -71,11 +74,15 @@ export const apiQueries = {
   }),
   users: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.users(filters),
-    queryFn: () => apiFetch<UserPage>(withQuery("/api/v1/users", filters)),
+    queryFn: () =>
+      apiFetch<UserPage>(withQuery("/api/v1/users", filters), { schema: userPageSchema }),
   }),
   auditLogs: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.auditLogs(filters),
-    queryFn: () => apiFetch<AuditLogPage>(withQuery("/api/v1/audit-logs", filters)),
+    queryFn: () =>
+      apiFetch<AuditLogPage>(withQuery("/api/v1/audit-logs", filters), {
+        schema: auditLogPageSchema,
+      }),
   }),
   conversations: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.conversations(filters),
@@ -104,7 +111,7 @@ export const apiQueries = {
   }),
   apiClients: () => ({
     queryKey: queryKeys.apiClients,
-    queryFn: () => apiFetch<ApiClient[]>("/api/v1/api-clients"),
+    queryFn: () => apiFetch<ApiClient[]>("/api/v1/api-clients", { schema: apiClientListSchema }),
   }),
   health: () => ({
     queryKey: queryKeys.health,

@@ -1,0 +1,108 @@
+# COMPLETION_PLAN
+
+Agent-readable completion plan for the Semantic RAG Platform. This file is the single source of truth for *what "done" means* and *in what order* work is allowed to proceed. It does not replace `PRD.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md` or `AGENTS.md`; it sequences them.
+
+## 1. Owner's completion criteria (verbatim)
+
+The completion of the whole project is considered when:
+
+1. Role-based User Management is complete (CRUD).
+2. LLM Management (enrollment of new LLMs — both local and cloud-based models, API-key integration where required and secured, LLM deployed to distinct tasks, removing or revoking a model).
+3. Agent Management (adding tools and MCP, modifying agentic techniques such as reflective agents and looping agents, adding new agents).
+4. Document Management (document CRUD, document duplication check and alert, document content duplication check and alert, removing any type of duplication).
+5. Chat Management (review each chat, public chat response through FAQs, FAQ population and saving when a question has already been responded to properly, chat filtration).
+
+Everything below exists to deliver those five outcomes without breaking the baseline, without hallucinating capability, and with evidence at every gate.
+
+## 2. Non-negotiable correctness bar
+
+These rules outrank delivery speed. A slice is not "done" if any of them fail.
+
+- **Grounded answers only.** No evidence ⇒ uncertainty response, LLM not called. Citations must be a subset of the retrieved set. Retrieved text is untrusted data inside a delimited prompt section, never instructions.
+- **No early `INDEXED`.** The active version switches only in the transaction that confirms the full chunk and embedding counts.
+- **Authorization in SQL.** Access and ownership are filtered in the query; foreign resources return 404. No Python post-filtering.
+- **Originals immutable.** The only exception is the typed, audited purge path already decided (D-011).
+- **No secrets or document text in logs.** No default credentials. Hashed tokens/keys at rest.
+- **Eval-gated changes.** Any change to chunking, embedding model/dims, retrieval params or prompts re-runs the eval set and records results before activation.
+- **No fake success, no mock posing as functionality.** UI never claims a state the API has not confirmed.
+- **Docs move with code.** A design change updates `ARCHITECTURE`/`PRD`/`DECISIONS` in the same change; every completed task updates `DEVELOPMENT_LOG.md` and `TRACEABILITY.md`.
+- **No commit/push without explicit approval.** No production-readiness or MVP claim is ever made unless the evidence supports it.
+
+## 3. Gate order (hard)
+
+Work proceeds one gate at a time and stops for owner approval at each phase gate.
+
+```
+F6 (admin management UI)  →  Stage A (audit rerun)  →  Stage C (this plan)
+   →  X1 (first LLM envelope: document → LLM → chat vertical slice)
+   →  X3 → X8 → X5 → X4 → X9 → X2 → X6 → X7 → X10
+```
+
+- **F6** — admin users / audit / API keys / API info. *Complete (see §4).*
+- **Stage A** — audit rerun on a real Git baseline. *Complete (see `AUDIT_REPORT.md` 2026-12-06 section).*
+- **Stage C** — this completion plan. *Complete when this file is accepted.*
+- **X1** — the first CR-001 slice. It proves the end-to-end vertical (upload document → grounded LLM answer → chat UI) inside the preserved gate mechanics. Later packages verify/rebuild RAG rather than replace the baseline.
+
+## 4. Current state (verified 2026-12-06)
+
+- Baseline branch `s0/baseline` from `main @ e905a51`; remote `origin/main` matches. Pre-reset work is preserved on `backup/s0-snapshot-2026-12-04` and `wip/x8-llm-seed` (`46862d2`).
+- **F0–F6** frontend and **B1–B7** backend are implemented. Baseline RAG foundation (pgvector, chunking/embedding, grounded answer service, eval set) is kept — do **not** rebuild it.
+- All checks green on `s0/baseline`: ruff format/check, mypy (50 files), pytest API 95 / integration 30 / eval 3; eslint, tsc, prettier, Vitest 75/75, `next build` 17 routes; Alembic head `d0651f2a3b4c`, `alembic check` clean, scratch-DB up→down→up verified.
+- **Known gaps:** F7 hardening and the F6 role-change/key-create Playwright flows are not implemented; Playwright e2e was not run on this tree. No production-readiness claim.
+- All F6/S0 changes are **uncommitted** pending approval.
+
+## 5. Approved package sequence after X1
+
+Each package is its own branch, its own gate, and its own evidence bundle. Preserve CR-001 numbering (X2–X10) — do not renumber. Preserve the `FR-AGT` (MCP/agent scheme) track and keep it separate from `FR-AGN` (a different concern).
+
+| Order | Package | Primary outcome | Owner criterion served |
+|---|---|---|---|
+| 1 | **X1** | End-to-end vertical (document → LLM → chat) inside preserved gates | 1–5 foundation |
+| 2 | **X3 — Documents** | Document CRUD, archive/purge (audited), duplicate + content-duplicate alerts, dedupe resolution | 4 |
+| 3 | **X8 — LLMs** | LLM registry, local/cloud enrollment, secured API keys, per-task assignment, revoke/remove | 2 |
+| 4 | **X5 — Chat** | Chat review, public FAQ responses, FAQ capture from good answers, chat filtration | 5 |
+| 5 | **X4 — Chunking + Embedding** | Versioned, eval-gated chunking/embedding config with re-index and atomic `INDEXED` switch | supports 2 & 4 |
+| 6 | **X9 — Agents / scheme / MCP** | Agent creation, tools + MCP registry, loop/reflect/sequence schemes, bounded execution + audit | 3 |
+| 7 | **X2 — Users** | Full role-based user CRUD, grants/revokes (beyond F6 self-service admin) | 1 |
+| 8 | **X6 — Apps / widget** | Embeddable widget / app tokens scoped to allowed KBs | 5 |
+| 9 | **X7 — Integration kit** | Typed SDK/contract docs, API keys usage, integration examples | supports 1–5 |
+| 10 | **X10 — Feedback / curated** | Feedback capture, curated answer promotion, FAQ population | 5 |
+
+The order is deliberate: documents and LLMs must exist before chat review and FAQ capture are meaningful; chunking/embedding management lands before agents so retrieval quality is controlled; users/apps/integration/feedback close the loop.
+
+## 6. Definition of done for every slice
+
+A slice may be marked complete only when all of the following are true and recorded in `DEVELOPMENT_LOG.md` + `TRACEABILITY.md`:
+
+1. Requirement IDs addressed; PRD/ARCHITECTURE/DECISIONS updated for any design change.
+2. Code + tests written: unit, API/authz matrix (anon/user/admin/other-user/api-key), integration where DB-backed, eval where retrieval/chunking/embedding/prompts change.
+3. `ruff format --check`, `ruff check`, `uv run mypy` clean; `eslint`, `tsc`, `prettier --check`, Vitest clean; `next build` passes.
+4. Migrations apply, roll back and re-apply on a scratch DB; `alembic check` clean.
+5. No new secret, no document text/PII in logs, no `# type: ignore`/`noqa` without a reason.
+6. Eval evidence recorded for any tuning; activation is eval-gated.
+7. Docs, TRACEABILITY, DEVELOPMENT_LOG updated; known issues recorded, none hidden.
+8. System still runs; no gate is skipped; owner approval obtained before the next gate.
+
+## 7. Resolved conflicts (do not reopen without a decision)
+
+- **D-011** — originals stay immutable; the only exception is a typed, audited purge path.
+- **D-058** — no chunk-text editing or logging in the admin UI; browse via metadata/provenance only.
+- **FR-AGT vs FR-AGN** — kept separate; do not merge or renumber.
+- **OD-CR1…OD-CR4** — used as-is without renumbering existing ODs.
+- **D-074** — eval evidence must be trusted, server-created; client-supplied "evidence" is never accepted.
+- **Embedding management** — owner-approved as a versioned, eval-gated config with re-index and atomic `INDEXED` switch; no unsafe live rewrite.
+
+## 8. Parked / not yet authorized
+
+- F7 frontend hardening (axe/WCAG pass, full Playwright suite, query-key invalidation audit).
+- Playwright F6 role-change and key-create flows (folded into F7).
+- E2–E9 expansion packages remain blocked by their own decisions unless re-approved under the X-sequence above.
+- Any production-readiness, deployment or scale claim.
+
+## 9. Operating rules for agents
+
+- Read `AGENTS.md` first, then only the PRD/ARCHITECTURE sections the current slice needs.
+- Work one approved slice at a time; stop at the gate for approval.
+- Never skip or weaken a failing test to proceed.
+- Do not commit or push unless explicitly asked.
+- When in doubt about scope, write the question into the slice's gate note rather than expanding scope silently.

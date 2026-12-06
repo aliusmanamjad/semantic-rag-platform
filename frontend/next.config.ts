@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backendInternalUrl}/api/:path*` },
+      { source: "/openapi.json", destination: `${backendInternalUrl}/openapi.json` },
       { source: "/health", destination: `${backendInternalUrl}/health` },
       { source: "/ready", destination: `${backendInternalUrl}/ready` },
     ];

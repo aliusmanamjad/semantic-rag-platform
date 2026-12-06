@@ -111,6 +111,14 @@ def test_admin_stats_users_and_audit_logs(
     assert logs.status_code == 200
     assert any(item["action"] == "USER_LOGGED_IN" for item in logs.json()["items"])
 
+    filtered = client.get("/api/v1/audit-logs", params={"action": "USER_LOGGED_IN"})
+    assert filtered.status_code == 200
+    assert filtered.json()["items"]
+    assert all(item["action"] == "USER_LOGGED_IN" for item in filtered.json()["items"])
+    empty = client.get("/api/v1/audit-logs", params={"action": "NO_SUCH_ACTION"})
+    assert empty.status_code == 200
+    assert empty.json()["total"] == 0
+
     forbidden = client.patch(f"/api/v1/users/{admin_user.id}", json={"role": "user"})
     assert forbidden.status_code == 400
     allowed = client.patch(

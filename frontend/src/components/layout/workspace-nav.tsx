@@ -18,6 +18,7 @@ export function WorkspaceNav() {
       label: "Chat",
       icon: <MessageSquare className="size-4" aria-hidden="true" />,
     },
+    { href: "/api-info", label: "API info" },
     { href: "/admin", label: "Admin" },
   ];
   if (publicChatEnabled) {

@@ -46,6 +46,8 @@ def list_audit_logs(
     service: ServiceDep,
     limit: LimitDep = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    action: Annotated[str | None, Query(max_length=64)] = None,
+    target: Annotated[str | None, Query(max_length=64)] = None,
 ) -> AuditLogPage:
     _ = admin
-    return service.audit_logs(limit, offset)
+    return service.audit_logs(limit, offset, action=action, target=target)

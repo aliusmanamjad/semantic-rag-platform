@@ -702,8 +702,11 @@ export interface components {
         AuditLog: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            actor_user_id: string;
+            /**
+             * Format: uuid
+             * @description Null for automated system events.
+             */
+            actor_user_id?: string | null;
             action: string;
             target: string;
             metadata?: Record<string, never>;
@@ -1518,6 +1521,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
+                action?: string;
+                target?: string;
             };
             header?: never;
             path?: never;

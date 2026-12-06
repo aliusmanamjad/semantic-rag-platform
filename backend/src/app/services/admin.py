@@ -95,10 +95,27 @@ class AdminService:
         self._session.commit()
         return UserRead.model_validate(user)
 
-    def audit_logs(self, limit: int, offset: int) -> AuditLogPage:
-        total = self._count(select(AuditLog.id))
+    def audit_logs(
+        self,
+        limit: int,
+        offset: int,
+        *,
+        action: str | None = None,
+        target: str | None = None,
+    ) -> AuditLogPage:
+        conditions = []
+        if action is not None:
+            conditions.append(AuditLog.action == action)
+        if target is not None:
+            conditions.append(AuditLog.target_type == target)
+        total_statement: Select[object] = select(AuditLog.id)
+        rows_statement = select(AuditLog)
+        if conditions:
+            total_statement = total_statement.where(*conditions)
+            rows_statement = rows_statement.where(*conditions)
+        total = self._count(total_statement)
         rows = self._session.scalars(
-            select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
+            rows_statement.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
         ).all()
         return AuditLogPage(
             items=[AuditLogRead.model_validate(row) for row in rows],

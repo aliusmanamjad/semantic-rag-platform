@@ -1,7 +1,15 @@
 import { apiFetch, apiPath } from "./client";
-import { conversationSchema, publicSessionSchema, ragStreamEventSchema } from "./schemas";
+import {
+  apiClientWithKeySchema,
+  conversationSchema,
+  publicSessionSchema,
+  ragStreamEventSchema,
+  userSchema,
+} from "./schemas";
 import { streamSse } from "./stream";
 import type {
+  ApiClientWithKey,
+  ApiClientWrite,
   Conversation,
   ConversationWrite,
   Document,
@@ -12,6 +20,8 @@ import type {
   PublicSession,
   RagQuery,
   RagStreamEvent,
+  User,
+  UserPatch,
 } from "./types";
 
 export function createConversation(title?: string): Promise<Conversation> {
@@ -136,5 +146,27 @@ export function decideDuplicate(id: string, body: DuplicateDecision): Promise<Du
   return apiFetch(apiPath("/api/v1/duplicates/{candidate_id}/decision", { candidate_id: id }), {
     method: "POST",
     body,
+  });
+}
+
+export function updateUser(id: string, body: UserPatch): Promise<User> {
+  return apiFetch(apiPath("/api/v1/users/{user_id}", { user_id: id }), {
+    method: "PATCH",
+    body,
+    schema: userSchema,
+  });
+}
+
+export function createApiClient(body: ApiClientWrite): Promise<ApiClientWithKey> {
+  return apiFetch("/api/v1/api-clients", {
+    method: "POST",
+    body,
+    schema: apiClientWithKeySchema,
+  });
+}
+
+export function revokeApiClient(id: string): Promise<void> {
+  return apiFetch<void>(apiPath("/api/v1/api-clients/{client_id}", { client_id: id }), {
+    method: "DELETE",
   });
 }

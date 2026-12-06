@@ -1,0 +1,61 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { adminErrorMessage } from "@/features/admin/errors";
+import { useSession } from "@/hooks/use-session";
+import { updateUser } from "@/lib/api/mutations";
+import { apiQueries } from "@/lib/api/queries";
+import type { QueryFilters } from "@/lib/api/query-keys";
+import type { User, UserPatch } from "@/lib/api/types";
+
+const PAGE_SIZE = 20;
+
+export interface UsersController {
+  items: User[];
+  total: number;
+  offset: number;
+  limit: number;
+  isLoading: boolean;
+  error: string | null;
+  mutating: boolean;
+  refresh: () => Promise<void>;
+  update: (id: string, body: UserPatch) => Promise<User>;
+  message: string | null;
+  clearMessage: () => void;
+  currentUserId?: string;
+}
+
+export function useUsers(offset: number): UsersController {
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const filters: QueryFilters = { limit: PAGE_SIZE, offset };
+  const query = useQuery(apiQueries.users(filters));
+  const update = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UserPatch }) => updateUser(id, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
+    },
+  });
+
+  const error = query.error === null ? null : adminErrorMessage(query.error, "load users");
+  const message =
+    update.error === null ? null : adminErrorMessage(update.error, "update user access");
+
+  return {
+    items: query.data?.items ?? [],
+    total: query.data?.total ?? 0,
+    offset,
+    limit: PAGE_SIZE,
+    isLoading: query.isPending,
+    error,
+    mutating: update.isPending,
+    refresh: async () => {
+      await query.refetch();
+    },
+    update: (id, body) => update.mutateAsync({ id, body }),
+    message,
+    clearMessage: () => update.reset(),
+    currentUserId: session.user?.id,
+  };
+}
