@@ -49,7 +49,7 @@ F6 (admin management UI)  →  Stage A (audit rerun)  →  Stage C (this plan)
 - **F0–F6** frontend and **B1–B7** backend are implemented. Baseline RAG foundation (pgvector, chunking/embedding, grounded answer service, eval set) is kept — do **not** rebuild it.
 - All checks green on `s0/baseline`: ruff format/check, mypy (50 files), pytest API 95 / integration 30 / eval 3; eslint, tsc, prettier, Vitest 75/75, `next build` 17 routes; Alembic head `d0651f2a3b4c`, `alembic check` clean, scratch-DB up→down→up verified.
 - **Known gaps:** F7 hardening and the F6 role-change/key-create Playwright flows are not implemented; Playwright e2e was not run on this tree. No production-readiness claim.
-- All F6/S0 changes are **uncommitted** pending approval.
+- All F6/S0 changes are committed and pushed on `s0/baseline` (`ac4bd17`).
 
 ## 5. Approved package sequence after X1
 

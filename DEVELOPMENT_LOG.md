@@ -367,4 +367,4 @@
 
 **Known issues:** F7 hardening (axe/WCAG pass, full Playwright suite, query-key invalidation audit) remains deferred; the F6 role-change/key-create Playwright flows were **not** added or run, and Playwright e2e was not run on this tree. F6 is complete for implementation + unit/API evidence only. Baseline RAG was preserved, not rebuilt. No production-readiness or MVP claim is made.
 
-**Gate status:** S0, Stage A rerun, Stage C (`COMPLETION_PLAN.md`) and F6 are complete at their gates. All changes are **uncommitted** on `s0/baseline`; no commit or push was made. X1 and the X2–X10 packages remain unstarted and require explicit approval.
+**Gate status:** S0, Stage A rerun, Stage C (`COMPLETION_PLAN.md`) and F6 are complete at their gates. All changes were committed on `s0/baseline` (`ac4bd17`) and pushed to `origin/s0/baseline` as the S0+F6 baseline. X1 and the X2–X10 packages remain unstarted and require explicit approval.
