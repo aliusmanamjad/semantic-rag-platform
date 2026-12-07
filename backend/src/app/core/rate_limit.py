@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from redis import Redis
 from redis.exceptions import RedisError
 
+from app.core.proxy import resolve_client_host
 from rag.domain.errors import RateLimitError, ServiceUnavailableError
 
 _RULE = re.compile(r"^(\d+)/(second|minute|hour)$")
@@ -53,6 +54,13 @@ class RateLimiter:
             raise RateLimitError("Rate limit exceeded.")
 
 
-def client_ip(request_headers: dict[str, str], fallback: str = "unknown") -> str:
-    """Read the least-trusted hop; rate limits are not an authorization boundary."""
-    return request_headers.get("x-forwarded-for", "").split(",")[0].strip() or fallback
+def client_ip(
+    request_headers: dict[str, str],
+    fallback: str = "unknown",
+    *,
+    trust_forwarded: bool = False,
+) -> str:
+    """Resolve the limiter identity; forwarded hops are only used behind a trusted proxy."""
+    return (
+        resolve_client_host(request_headers, fallback, trust_forwarded=trust_forwarded) or fallback
+    )

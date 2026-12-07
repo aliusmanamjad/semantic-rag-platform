@@ -153,11 +153,13 @@ def test_refresh_is_rate_limited(
     sign_in(regular_user.email)
     cookies = dict(client.cookies)
     limited = test_settings.model_copy(update={"auth_rate_limit": "1/minute"})
-    headers = {"X-Forwarded-For": f"203.0.113.{uuid.uuid4().int % 200 + 1}"}
-    with TestClient(create_app(limited)) as limited_client:
+    peer = f"203.0.113.{uuid.uuid4().int % 200 + 1}"
+    with TestClient(
+        create_app(limited), client=(peer, 50000), headers={"Origin": "http://testserver"}
+    ) as limited_client:
         limited_client.cookies.update(cookies)
-        assert limited_client.post("/api/v1/auth/refresh", headers=headers).status_code == 200
-        second = limited_client.post("/api/v1/auth/refresh", headers=headers)
+        assert limited_client.post("/api/v1/auth/refresh").status_code == 200
+        second = limited_client.post("/api/v1/auth/refresh")
         assert second.status_code == 429
         assert second.json()["error"]["code"] == "RATE_LIMITED"
 
@@ -198,16 +200,31 @@ def test_cross_origin_unsafe_request_is_rejected(
     assert response.json()["error"]["code"] == "FORBIDDEN"
 
 
+def test_cookie_authenticated_request_without_origin_is_rejected(
+    api: tuple[FastAPI, TestClient], regular_user: User, sign_in
+) -> None:
+    _app, client = api
+    sign_in(regular_user.email)
+    client.headers.pop("origin", None)
+
+    response = client.post("/api/v1/auth/logout")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
 def test_auth_routes_are_rate_limited(
     api: tuple[FastAPI, TestClient], test_settings: Settings, regular_user: User
 ) -> None:
     _app, client = api
     limited = test_settings.model_copy(update={"auth_rate_limit": "1/minute"})
-    with TestClient(create_app(limited)) as limited_client:
-        headers = {"X-Forwarded-For": f"203.0.113.{uuid.uuid4().int % 200 + 1}"}
+    peer = f"203.0.113.{uuid.uuid4().int % 200 + 1}"
+    with TestClient(
+        create_app(limited), client=(peer, 50000), headers={"Origin": "http://testserver"}
+    ) as limited_client:
         payload = {"email": regular_user.email, "password": "TestPassphrase123!"}
-        first = limited_client.post("/api/v1/auth/login", json=payload, headers=headers)
+        first = limited_client.post("/api/v1/auth/login", json=payload)
         assert first.status_code == 200
-        second = limited_client.post("/api/v1/auth/login", json=payload, headers=headers)
+        second = limited_client.post("/api/v1/auth/login", json=payload)
         assert second.status_code == 429
         assert second.json()["error"]["code"] == "RATE_LIMITED"

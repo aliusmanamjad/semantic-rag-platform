@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import AsyncIterator
 
@@ -21,6 +22,8 @@ from app.services.public_chat import PublicChatStore
 from app.workers.queue import CeleryProcessingQueue
 from rag.ports import EmbeddingProvider, LlmProvider, ProcessingQueue
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(
     settings: Settings | None = None,
@@ -32,6 +35,12 @@ def create_app(
     """Build the application; all mutable resources are created by the lifespan."""
     resolved = settings or get_settings()
     configure_logging(resolved)
+    if resolved.trust_proxy_headers and not resolved.trusted_proxy_networks:
+        logger.warning(
+            "TRUST_PROXY_HEADERS is enabled but TRUSTED_PROXY_IPS is empty; "
+            "forwarded headers will be ignored.",
+            extra={"trust_proxy_headers": True},
+        )
     app = FastAPI(
         title="Semantic RAG Platform API",
         version="0.1.0",

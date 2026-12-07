@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote_plus
@@ -70,6 +71,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cors_origins: str = ""
     trust_proxy_headers: bool = False
+    # Comma-separated IPs/CIDRs of immediate peers allowed to set X-Forwarded-*.
+    # Empty means no peer is trusted, even when TRUST_PROXY_HEADERS is enabled.
+    trusted_proxy_ips: str = ""
 
     documents_dir: Path = Path("./data/documents")
     inbox_dir: Path = Path("./data/documents/inbox")
@@ -167,6 +171,19 @@ class Settings(BaseSettings):
     def lower_app_env(cls, value: object) -> object:
         return value.lower() if isinstance(value, str) else value
 
+    @field_validator("trusted_proxy_ips")
+    @classmethod
+    def validate_trusted_proxy_ips(cls, value: str) -> str:
+        for raw in value.split(","):
+            entry = raw.strip()
+            if not entry:
+                continue
+            try:
+                ip_network(entry, strict=False)
+            except ValueError as exc:
+                raise ValueError(f"TRUSTED_PROXY_IPS contains an invalid entry: {entry}") from exc
+        return value
+
     @property
     def database_url(self) -> str:
         user = quote_plus(self.postgres_user)
@@ -255,6 +272,15 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> tuple[str, ...]:
         return tuple(origin.strip() for origin in self.cors_origins.split(",") if origin.strip())
+
+    @property
+    def trusted_proxy_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
+        networks: list[IPv4Network | IPv6Network] = []
+        for raw in self.trusted_proxy_ips.split(","):
+            entry = raw.strip()
+            if entry:
+                networks.append(ip_network(entry, strict=False))
+        return tuple(networks)
 
     @property
     def llm_models_url(self) -> str:

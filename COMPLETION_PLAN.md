@@ -47,10 +47,11 @@ F6 (admin management UI)  →  Stage A (audit rerun)  →  Stage C (this plan)
 
 - Baseline branch `s0/baseline` from `main @ e905a51`; remote `origin/main` matches. Pre-reset work is preserved on `backup/s0-snapshot-2026-12-04` and `wip/x8-llm-seed` (`46862d2`).
 - **F0–F7** frontend and **B1–B7** backend are implemented. Baseline RAG foundation (pgvector, chunking/embedding, grounded answer service, eval set) is kept — do **not** rebuild it.
-- All checks green on `s0/baseline`: ruff format/check, mypy (50 files), pytest API 95 / integration 30 / eval 3; eslint, tsc, prettier, Vitest 79/79, `next build` 17 routes; Alembic head `d0651f2a3b4c`, `alembic check` clean, scratch-DB up→down→up verified.
+- All checks green on `s0/baseline`: ruff format/check, mypy (50 files), pytest 149 (116 non-integration / 30 integration / 3 eval); eslint, tsc, prettier, Vitest 79/79, `next build` 17 routes; Alembic head `d0651f2a3b4c`, `alembic check` clean, scratch-DB up→down→up verified.
 - **F7 hardening complete (D-066):** transient-only query retries; query-key roots used as invalidation prefixes; Next 16.3+ `retry` error boundaries incl. `global-error`; F6 role-change (self-edit disabled), API-key create/revoke and axe on `/admin/users`, `/admin/audit`, `/admin/api-keys`, `/api-info`; mock Playwright 36 passed / 4 skipped.
+- **Proxy hardening complete (D-067):** `X-Forwarded-*` is honoured only from peers in `TRUSTED_PROXY_IPS`; the origin guard compares scheme and authority and rejects cookie-authenticated unsafe requests without `Origin`; live chat was re-verified 3/3 against the real app through the Next.js rewrite.
 - **Known gaps:** live-backend Playwright remains opt-in (`LIVE_CHAT_E2E=1`, MSW off); automated axe is not a claim of full manual WCAG 2.1 AA conformance; no real PDF or real LLM has been used in product evidence yet. No production-readiness claim.
-- S0/F6 changes are committed and pushed on `s0/baseline` (`ac4bd17`, docs `1676d3f`). S1/F7 is committed locally; no push was performed. X1 and the X2–X10 packages remain unstarted and require explicit approval.
+- S0/F6 changes are committed and pushed on `s0/baseline` (`ac4bd17`, docs `1676d3f`). S1/F7 and D-067 are committed locally; X1 is proposed and not started.
 
 ## 5. Approved package sequence after X1
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import Annotated
-from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, Request
@@ -9,6 +8,12 @@ from redis import Redis
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
+from app.core.proxy import (
+    origin_matches,
+    peer_is_trusted,
+    resolve_request_host,
+    resolve_request_scheme,
+)
 from app.core.rate_limit import RateLimiter, client_ip, parse_rate_limit
 from app.core.security import PasswordManager, TokenManager
 from app.db.models.auth import User
@@ -32,6 +37,7 @@ from rag.services import create_answer_service
 from rag.services.answer import AnswerService as RagAnswerService
 
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_COOKIE_AUTH = ("access", "refresh", "pubsid")
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
@@ -97,26 +103,47 @@ def auth_rate_limiter_dependency(
     return RateLimiter(redis_client, parse_rate_limit(settings.auth_rate_limit), "auth")
 
 
+def _trusted_peer(request: Request, settings: Settings) -> bool:
+    """Trust forwarded headers only from an explicitly allow-listed direct peer."""
+    if not settings.trust_proxy_headers:
+        return False
+    peer = request.client.host if request.client else None
+    return peer_is_trusted(peer, settings.trusted_proxy_networks)
+
+
+def request_client_ip(request: Request, settings: Settings) -> str | None:
+    """Return the rate-limit identity, honouring forwarded hops only when trusted."""
+    peer = request.client.host if request.client else None
+    return client_ip(dict(request.headers), peer, trust_forwarded=_trusted_peer(request, settings))
+
+
 def assert_same_origin(
     request: Request,
     settings: Annotated[Settings, Depends(settings_dependency)],
 ) -> None:
-    """Reject cross-origin unsafe requests; cookie auth needs CSRF defence.
+    """Reject unsafe requests that are cross-origin or cookie-authenticated without Origin.
 
     A trusted same-origin reverse proxy changes `Host` to the backend but keeps
-    the browser `Origin`; Next.js sends the original host in `x-forwarded-host`.
-    Trust that header only when explicitly configured, never by default.
+    the browser `Origin`; Next.js forwards the original host in `x-forwarded-host`
+    and the scheme in `x-forwarded-proto`. Those headers are honoured only when
+    the direct peer is in `TRUSTED_PROXY_IPS`, never by default.
+
+    API-key clients are not cookie-authenticated, so they may omit `Origin`;
+    they are still rejected whenever an `Origin` is present and does not match.
     """
     if request.method not in _UNSAFE_METHODS:
         return
+    trusted = _trusted_peer(request, settings)
+    headers = dict(request.headers)
+    scheme = resolve_request_scheme(headers, request.url.scheme, trust_forwarded=trusted)
+    host = resolve_request_host(headers, trust_forwarded=trusted)
     origin = request.headers.get("origin")
     if origin is None:
+        cookie_authenticated = any(request.cookies.get(name) for name in _COOKIE_AUTH)
+        if cookie_authenticated:
+            raise ForbiddenError("A same-origin request is required.")
         return
-    host = request.headers.get("host", "")
-    if settings.trust_proxy_headers:
-        forwarded = request.headers.get("x-forwarded-host", "")
-        host = forwarded.split(",", 1)[0].strip() or host
-    if urlsplit(origin).netloc.lower() != host.lower():
+    if not origin_matches(origin, scheme, host):
         raise ForbiddenError("Cross-origin requests are not allowed.")
 
 
@@ -203,7 +230,7 @@ def rag_context(
     limiter: Annotated[RateLimiter, Depends(api_rate_limiter_dependency)],
 ) -> AccessContext:
     """Resolve a cookie user or API key; both share the same SQL filters."""
-    limiter.check(client_ip(dict(request.headers), request.client.host if request.client else None))
+    limiter.check(request_client_ip(request, request.app.state.settings))
     key = request.headers.get("x-api-key")
     if key:
         return ApiClientService(session).authenticate(key)
@@ -218,7 +245,7 @@ def public_context(
     factory: Annotated[sessionmaker[Session], Depends(session_factory_dependency)],
     limiter: Annotated[RateLimiter, Depends(public_rate_limiter_dependency)],
 ) -> AccessContext:
-    limiter.check(client_ip(dict(request.headers), request.client.host if request.client else None))
+    limiter.check(request_client_ip(request, request.app.state.settings))
     session = PublicSessionService.authenticate(factory, request.cookies.get("pubsid"))
     return AccessContext(public_session=session)
 

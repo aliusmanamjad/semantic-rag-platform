@@ -36,3 +36,22 @@ def test_llm_models_url_is_normalised() -> None:
     assert make_settings(llm_base_url="http://ollama:11434/v1/").llm_models_url == (
         "http://ollama:11434/v1/models"
     )
+
+
+def test_trusted_proxy_networks_parses_ips_and_cidrs() -> None:
+    settings = make_settings(trusted_proxy_ips=" 127.0.0.1 , 10.0.0.0/8,::1 ")
+
+    assert [str(network) for network in settings.trusted_proxy_networks] == [
+        "127.0.0.1/32",
+        "10.0.0.0/8",
+        "::1/128",
+    ]
+
+
+def test_trusted_proxy_networks_is_empty_by_default() -> None:
+    assert make_settings().trusted_proxy_networks == ()
+
+
+def test_invalid_trusted_proxy_entry_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="TRUSTED_PROXY_IPS"):
+        make_settings(trusted_proxy_ips="127.0.0.1,not-an-ip")

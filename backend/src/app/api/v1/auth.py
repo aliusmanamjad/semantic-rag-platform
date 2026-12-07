@@ -8,9 +8,10 @@ from app.api.deps import (
     UserDep,
     auth_rate_limiter_dependency,
     auth_service_dependency,
+    request_client_ip,
 )
 from app.core.config import Settings
-from app.core.rate_limit import RateLimiter, client_ip
+from app.core.rate_limit import RateLimiter
 from app.schemas.auth import LoginRequest, RegisterRequest, UserRead
 from app.services.auth import AuthService, IssuedSession
 
@@ -30,7 +31,7 @@ def register(
     service: ServiceDep,
     limiter: LimiterDep,
 ) -> UserRead:
-    limiter.check(client_ip(dict(request.headers), request.client.host if request.client else None))
+    limiter.check(request_client_ip(request, request.app.state.settings))
     session = service.register(payload)
     _set_cookies(response, session, request.app.state.settings)
     return session.user
@@ -44,7 +45,7 @@ def login(
     service: ServiceDep,
     limiter: LimiterDep,
 ) -> UserRead:
-    limiter.check(client_ip(dict(request.headers), request.client.host if request.client else None))
+    limiter.check(request_client_ip(request, request.app.state.settings))
     session = service.login(payload)
     _set_cookies(response, session, request.app.state.settings)
     return session.user
@@ -57,7 +58,7 @@ def refresh(
     service: ServiceDep,
     limiter: LimiterDep,
 ) -> UserRead:
-    limiter.check(client_ip(dict(request.headers), request.client.host if request.client else None))
+    limiter.check(request_client_ip(request, request.app.state.settings))
     session = service.refresh(request.cookies.get("refresh"))
     _set_cookies(response, session, request.app.state.settings)
     return session.user

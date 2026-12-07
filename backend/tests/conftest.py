@@ -25,6 +25,9 @@ from tests.b6_support import FakeEmbeddingProvider
 from tests.b7_support import FakeLlmProvider
 
 TEST_PASSWORD = "TestPassphrase123!"
+# Browsers send Origin on every unsafe request; cookie-authenticated requests
+# without it are rejected, so the shared client behaves like a browser.
+TEST_ORIGIN = "http://testserver"
 
 
 class RecordingQueue:
@@ -87,7 +90,7 @@ def api(
         embedding_provider=embedding_provider,
         llm_provider=llm_provider,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers={"Origin": TEST_ORIGIN}) as client:
         _truncate(app)
         processing_queue.calls.clear()
         yield app, client
