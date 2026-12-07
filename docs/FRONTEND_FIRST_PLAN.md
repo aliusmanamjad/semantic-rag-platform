@@ -1,13 +1,13 @@
 # Frontend-first build plan
 
-v0.1 · 2026-11-29 · **Accepted; F0–F6 complete, F7 deferred; backend B1–B7 complete and B7 accepted. D-052 live-chat end-to-end verification complete; next task requires approval (D-031/D-052)**
+v0.2 · 2026-12-06 · **Accepted; F0–F7 complete; backend B1–B7 complete and B7 accepted. D-052 live-chat end-to-end verification complete; next task requires approval (D-031/D-052/D-066)**
 
 Sequencing note: PRD/TRACEABILITY place the UI in Phase 8 and the backend foundation in Phase 1. This plan deliberately builds the frontend first, as requested. It does **not** change backend scope: every screen is wired to the future `/api/v1` contract only, and no retrieval/processing logic is implemented in the frontend.
 
 ## 1. Current state (verified)
 
-- Root documentation remains authoritative; `frontend/` contains the F0–F6 implementation, lockfile, tests, and dev-only MSW fixtures. F7 stays deferred (D-031/D-052).
-- `backend/` contains the uv-managed Python 3.12 app (`src/rag`, `src/app`), Alembic migrations and a runnable API/worker (B1–B7). B7 implements LLM/chat generation, SSE, persistence, public sessions and API keys; its gate was accepted on 2026-11-29. D-052 live-chat end-to-end verification is complete (3/3 mock-off Playwright specs), and D-036 refresh rotation/reuse detection is complete on 2026-11-29; no subsequent task is approved yet.
+- Root documentation remains authoritative; `frontend/` contains the F0–F7 implementation, lockfile, tests, and dev-only MSW fixtures. F7 hardening is complete (D-066).
+- `backend/` contains the uv-managed Python 3.12 app (`src/rag`, `src/app`), Alembic migrations and a runnable API/worker (B1–B7). B7 implements LLM/chat generation, SSE, persistence, public sessions and API keys; its gate was accepted on 2026-11-29. D-052 live-chat end-to-end verification (3/3 mock-off Playwright specs) and D-036 refresh rotation/reuse detection are complete; F7 (D-066) is the most recent approved task.
 - `docker-compose.yml` is Phase 0 infrastructure only (postgres+pgvector, redis, optional ollama). API, migration, worker, beat and frontend Compose services remain unimplemented.
 - Open decisions OD-01…OD-10 are unchanged; OD-06 (registration), OD-05 (public chat limits), OD-04 (retention) affect UI copy/visibility, not architecture.
 
@@ -108,20 +108,22 @@ Uniform error body `{"error":{"code","message","request_id"}}`; pagination `limi
 **Goal:** users, audit log, API keys, API info.
 **Files:** `(admin)/admin/users/*`, `(admin)/admin/audit/*`, `(admin)/admin/api-keys/*`, `(app)/api-info/page.tsx`, `src/features/{users,audit,api-keys}/*`, `src/components/layout/pagination.tsx`.
 **Actions:** user list/role change/deactivate (FR-ADM-02), audit log table with action/target filters backed by SQL filters (FR-ADM-03), hashed-key create/revoke UI showing the key once (FR-API-02), OpenAPI link + integration copy and the NFR-PRV-04 cloud-LLM notice (FR-API-03, NFR-PRV-04). Nav links added to the admin sidebar and workspace nav; `/openapi.json` proxied to the backend.
-**Tests:** Vitest user schema/table (self-edit disabled), audit table (system actor), API-key table (revoked state) and F6 page-schema parsing; backend API test asserts `action`/`target` audit filters return only matching rows and zero on no match. Browser role-change and key-create Playwright flows are folded into F7 hardening (no F6 e2e spec was added or run).
-**Exit:** all FR-UI-01 pages exist. **Status: done (F6).** F7 hardening (axe, full Playwright suite, query invalidation audit) remains deferred.
+**Tests:** Vitest user schema/table (self-edit disabled), audit table (system actor), API-key table (revoked state) and F6 page-schema parsing; backend API test asserts `action`/`target` audit filters return only matching rows and zero on no match. Browser role-change and key-create/revoke Playwright flows were added in F7 and pass.
+**Exit:** all FR-UI-01 pages exist. **Status: done (F6).** F7 hardening (axe, full Playwright suite, query invalidation audit) is complete below.
 
 ### F7 — Hardening, integration readiness & documentation
 **Goal:** evidence that the frontend is ready for the backend phases.
 **Actions:** axe/WCAG 2.1 AA pass on core flows, query-key invalidation audit, error boundaries, retry policies, `pnpm lint`/`typecheck`/`test`/`build` clean, Playwright suite green; update `ARCHITECTURE.md` §5/§14, `DECISIONS.md`, `TRACEABILITY.md` (FR-UI rows, AC-09/AC-10/AC-11/AC-12 where UI contributes), `DEVELOPMENT_LOG.md`; record that browser E2E must now be run against the completed backend instead of MSW-only fixtures.
-**Exit (deferred):** integration gate remains pending because F7 is deferred; backend B1–B7 implementation is complete against the provisional contract and B7 was accepted. D-052 live-chat end-to-end verification is complete; the next task requires a new approval.
+**Delivered (2026-12-06, D-066):** transient-only query retries (`shouldRetryQuery`: network/408/425/429/5xx once, never 4xx); query-key roots for users, audit logs, documents, duplicates and conversations so mutations invalidate every filter variant plus `admin/stats` and `audit-logs`; `global-error.tsx` and `(public)/error.tsx`; existing boundaries switched to the Next 16.3+ `retry` prop; F6 role-change (including self-edit disabled), API-key create/revoke and axe coverage for `/admin/users`, `/admin/audit`, `/admin/api-keys` and `/api-info`; mocks now hold multiple users and mutate role/keys so browser flows prove invalidation.
+**Tests:** Vitest `retry.test.ts`, `query-keys.test.ts` (79/79); Playwright mock suite 36 passed / 4 skipped (3 live-chat behind `LIVE_CHAT_E2E=1`, 1 public-flag-off), including axe on core and admin flows; `eslint`, `tsc`, `prettier --check` and `next build` (17 routes) clean.
+**Exit:** F7 is complete. Live-backend Playwright remains opt-in (`LIVE_CHAT_E2E=1`, MSW off) and was not rerun in this slice; automated axe is not a claim of full manual WCAG 2.1 AA conformance. The next task requires a new approval.
 
 ## 6. Testing strategy
 
 - **Unit (vitest + RTL):** API client/error mapping, SSE parser, validation schemas, status mappings, shared components, hooks.
 - **E2E (Playwright):** login/logout, upload (processing state), chat streaming + citations, admin guard redirects, duplicate review.
 - **Mocks:** MSW only under `NEXT_PUBLIC_API_MOCKING=true` (or `=1`) in dev/test; never in production; mock responses are contract fixtures, not claims of real processing.
-- **Deferred:** F7 frontend hardening (axe, full Playwright suite, query-key invalidation audit); F6 pages are implemented and unit/API-tested but its role-change/key-create Playwright flows were not added. Backend retrieval landed in B6 and grounded generation/answer eval in B7; the real authz matrix and ingestion through `DEDUPE` are implemented and tested in B2–B4. Most Playwright specs still use MSW; D-052 added and completed three mock-off live-chat specs against the backend with deterministic fixtures.
+- **Complete (F7):** axe checks across core, chat, public-chat and admin-management flows; the full mock Playwright suite (36 passed, 4 intentionally skipped) and the F6 role-change/API-key flows. Backend retrieval landed in B6 and grounded generation/answer eval in B7; the real authz matrix and ingestion through `DEDUPE` are implemented and tested in B2–B4. Most Playwright specs use MSW; D-052 added three mock-off live-chat specs against the backend with deterministic fixtures, and they remain opt-in behind `LIVE_CHAT_E2E=1`.
 
 ## 7. Risks / items needing approval
 

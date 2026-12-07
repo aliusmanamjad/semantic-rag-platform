@@ -6,10 +6,10 @@ import { ErrorState } from "@/components/layout/states";
 
 export default function Error({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     // Structured client telemetry can be added here; never log document text or tokens.
@@ -20,7 +20,7 @@ export default function Error({
       description="This workspace could not be loaded. Please try again."
       requestId={error.digest}
     >
-      <Button type="button" onClick={reset}>
+      <Button type="button" onClick={retry}>
         Try again
       </Button>
     </ErrorState>

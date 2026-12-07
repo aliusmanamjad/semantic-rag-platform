@@ -17,7 +17,9 @@ export function useDocumentDetail(documentId: string) {
   const queryClient = useQueryClient();
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.document(documentId) });
-    void queryClient.invalidateQueries({ queryKey: ["documents"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.documentsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
   };
   const query = useQuery({
     ...apiQueries.document(documentId),

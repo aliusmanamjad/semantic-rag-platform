@@ -24,6 +24,7 @@ export function useApiClients(): ApiClientsController {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.apiClients });
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
   };
   const create = useMutation({ mutationFn: createApiClient, onSuccess: invalidate });
   const revoke = useMutation({ mutationFn: revokeApiClient, onSuccess: invalidate });

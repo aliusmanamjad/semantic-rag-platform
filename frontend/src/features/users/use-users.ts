@@ -5,7 +5,7 @@ import { adminErrorMessage } from "@/features/admin/errors";
 import { useSession } from "@/hooks/use-session";
 import { updateUser } from "@/lib/api/mutations";
 import { apiQueries } from "@/lib/api/queries";
-import type { QueryFilters } from "@/lib/api/query-keys";
+import { queryKeys, type QueryFilters } from "@/lib/api/query-keys";
 import type { User, UserPatch } from "@/lib/api/types";
 
 const PAGE_SIZE = 20;
@@ -33,8 +33,9 @@ export function useUsers(offset: number): UsersController {
   const update = useMutation({
     mutationFn: ({ id, body }: { id: string; body: UserPatch }) => updateUser(id, body),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.usersRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
     },
   });
 

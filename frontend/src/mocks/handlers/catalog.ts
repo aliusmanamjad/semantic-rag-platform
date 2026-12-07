@@ -9,6 +9,7 @@ import {
   mockDuplicates,
   mockKnowledgeBases,
   mockUser,
+  mockUsers,
 } from "../fixtures";
 
 type AdminStats = ApiSchemas["AdminStats"];
@@ -21,11 +22,14 @@ type DuplicateDecision = ApiSchemas["DuplicateDecision"];
 type KnowledgeBase = ApiSchemas["KnowledgeBase"];
 type KnowledgeBaseWrite = ApiSchemas["KnowledgeBaseWrite"];
 type ProcessingJob = ApiSchemas["ProcessingJob"];
+type User = ApiSchemas["User"];
 
 const knowledgeBases = structuredClone(mockKnowledgeBases);
 const documents = structuredClone(mockDocuments);
 const duplicates = structuredClone(mockDuplicates);
 const auditLogs = structuredClone(mockAuditLogs);
+const users = structuredClone(mockUsers);
+const apiClients = structuredClone(mockApiClients);
 const details = new Map<string, DocumentDetail>();
 let sequence = 1000;
 
@@ -57,10 +61,6 @@ function paging(request: Request): { limit: number; offset: number } {
   const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 20;
   const offset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
   return { limit, offset };
-}
-
-function page<T>(items: T[]) {
-  return { items, total: items.length, limit: 20, offset: 0 };
 }
 
 function paginate<T>(items: T[], request: Request) {
@@ -330,10 +330,15 @@ export const catalogHandlers = [
     return HttpResponse.json(candidate);
   }),
   http.get("/api/v1/admin/stats", () => HttpResponse.json(currentStats())),
-  http.get("/api/v1/users", () => HttpResponse.json(page([mockUser]))),
-  http.patch("/api/v1/users/:user_id", async ({ request }) => {
-    const body = (await request.json()) as Partial<ApiSchemas["User"]>;
-    return HttpResponse.json({ ...mockUser, ...body });
+  http.get("/api/v1/users", ({ request }) => HttpResponse.json(paginate(users, request))),
+  http.patch("/api/v1/users/:user_id", async ({ params, request }) => {
+    const user = users.find((item) => item.id === String(params.user_id));
+    if (user === undefined) return notFound("User");
+    const body = (await request.json()) as { role?: User["role"]; is_active?: boolean };
+    if (body.role === "admin" || body.role === "user") user.role = body.role;
+    if (typeof body.is_active === "boolean") user.is_active = body.is_active;
+    recordAudit("USER_UPDATED", user.email);
+    return HttpResponse.json(user);
   }),
   http.get("/api/v1/audit-logs", ({ request }) => {
     const params = new URL(request.url).searchParams;
@@ -345,21 +350,30 @@ export const catalogHandlers = [
     );
     return HttpResponse.json(paginate(filtered, request));
   }),
-  http.get("/api/v1/api-clients", () => HttpResponse.json(mockApiClients)),
+  http.get("/api/v1/api-clients", () => HttpResponse.json(apiClients)),
   http.post("/api/v1/api-clients", async ({ request }) => {
     const body = (await request.json()) as { name?: unknown; kb_ids?: unknown };
-    const first = mockApiClients[0] as ApiSchemas["ApiClient"];
-    return HttpResponse.json(
-      {
-        ...first,
-        id: nextId(),
-        name: typeof body.name === "string" ? body.name : "New client",
-        key: "mock-key-never-real",
-      },
-      { status: 201 },
-    );
+    const created: ApiSchemas["ApiClient"] = {
+      id: nextId(),
+      name: typeof body.name === "string" ? body.name : "New client",
+      kb_ids: Array.isArray(body.kb_ids)
+        ? body.kb_ids.filter((id): id is string => typeof id === "string")
+        : [],
+      created_at: new Date().toISOString(),
+    };
+    apiClients.push(created);
+    recordAudit("API_CLIENT_CREATED", created.name);
+    return HttpResponse.json({ ...created, key: "mock-key-never-real" }, { status: 201 });
   }),
-  http.delete("/api/v1/api-clients/:client_id", () => new HttpResponse(null, { status: 204 })),
+  http.delete("/api/v1/api-clients/:client_id", ({ params }) => {
+    const client = apiClients.find((item) => item.id === String(params.client_id));
+    if (client === undefined) return notFound("API client");
+    if (client.revoked_at === undefined || client.revoked_at === null) {
+      client.revoked_at = new Date().toISOString();
+      recordAudit("API_CLIENT_REVOKED", client.name);
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/health", () => HttpResponse.json({ status: "ok" })),
   http.get("/ready", () =>
     HttpResponse.json({ status: "ready", checks: { knowledgeBases: knowledgeBases.length } }),

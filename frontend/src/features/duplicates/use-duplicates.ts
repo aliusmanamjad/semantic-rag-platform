@@ -19,8 +19,9 @@ export type DuplicateFilters = {
 export function useDuplicates(filters: DuplicateFilters) {
   const queryClient = useQueryClient();
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["duplicates"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.duplicatesRoot });
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
   };
   const query = useQuery(apiQueries.duplicates(filters));
   const decide = useMutation({

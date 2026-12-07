@@ -3,10 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createConversation, deleteConversation, updateConversation } from "@/lib/api/mutations";
 import { apiQueries } from "@/lib/api/queries";
+import { queryKeys } from "@/lib/api/query-keys";
 import type { Conversation } from "@/lib/api/types";
 import { conversationErrorMessage } from "./errors";
-
-const conversationsRoot = ["conversations"] as const;
 
 export interface ConversationsController {
   conversations: Conversation[];
@@ -22,7 +21,7 @@ export function useConversations(enabled: boolean): ConversationsController {
   const queryClient = useQueryClient();
   const query = useQuery({ ...apiQueries.conversations(), enabled });
   const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: conversationsRoot });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.conversationsRoot });
   };
   const createMutation = useMutation({
     mutationFn: () => createConversation(),

@@ -43,13 +43,14 @@ F6 (admin management UI)  →  Stage A (audit rerun)  →  Stage C (this plan)
 - **Stage C** — this completion plan. *Complete when this file is accepted.*
 - **X1** — the first CR-001 slice. It proves the end-to-end vertical (upload document → grounded LLM answer → chat UI) inside the preserved gate mechanics. Later packages verify/rebuild RAG rather than replace the baseline.
 
-## 4. Current state (verified 2026-12-06)
+## 4. Current state (verified 2026-12-07)
 
 - Baseline branch `s0/baseline` from `main @ e905a51`; remote `origin/main` matches. Pre-reset work is preserved on `backup/s0-snapshot-2026-12-04` and `wip/x8-llm-seed` (`46862d2`).
-- **F0–F6** frontend and **B1–B7** backend are implemented. Baseline RAG foundation (pgvector, chunking/embedding, grounded answer service, eval set) is kept — do **not** rebuild it.
-- All checks green on `s0/baseline`: ruff format/check, mypy (50 files), pytest API 95 / integration 30 / eval 3; eslint, tsc, prettier, Vitest 75/75, `next build` 17 routes; Alembic head `d0651f2a3b4c`, `alembic check` clean, scratch-DB up→down→up verified.
-- **Known gaps:** F7 hardening and the F6 role-change/key-create Playwright flows are not implemented; Playwright e2e was not run on this tree. No production-readiness claim.
-- All F6/S0 changes are committed and pushed on `s0/baseline` (`ac4bd17`).
+- **F0–F7** frontend and **B1–B7** backend are implemented. Baseline RAG foundation (pgvector, chunking/embedding, grounded answer service, eval set) is kept — do **not** rebuild it.
+- All checks green on `s0/baseline`: ruff format/check, mypy (50 files), pytest API 95 / integration 30 / eval 3; eslint, tsc, prettier, Vitest 79/79, `next build` 17 routes; Alembic head `d0651f2a3b4c`, `alembic check` clean, scratch-DB up→down→up verified.
+- **F7 hardening complete (D-066):** transient-only query retries; query-key roots used as invalidation prefixes; Next 16.3+ `retry` error boundaries incl. `global-error`; F6 role-change (self-edit disabled), API-key create/revoke and axe on `/admin/users`, `/admin/audit`, `/admin/api-keys`, `/api-info`; mock Playwright 36 passed / 4 skipped.
+- **Known gaps:** live-backend Playwright remains opt-in (`LIVE_CHAT_E2E=1`, MSW off); automated axe is not a claim of full manual WCAG 2.1 AA conformance; no real PDF or real LLM has been used in product evidence yet. No production-readiness claim.
+- S0/F6 changes are committed and pushed on `s0/baseline` (`ac4bd17`, docs `1676d3f`). S1/F7 is committed locally; no push was performed. X1 and the X2–X10 packages remain unstarted and require explicit approval.
 
 ## 5. Approved package sequence after X1
 
@@ -94,8 +95,7 @@ A slice may be marked complete only when all of the following are true and recor
 
 ## 8. Parked / not yet authorized
 
-- F7 frontend hardening (axe/WCAG pass, full Playwright suite, query-key invalidation audit).
-- Playwright F6 role-change and key-create flows (folded into F7).
+- Manual WCAG 2.1 AA audit (automated axe from F7 is not equivalent) and live-backend Playwright reruns (`LIVE_CHAT_E2E=1`, MSW off) — both remain opt-in.
 - E2–E9 expansion packages remain blocked by their own decisions unless re-approved under the X-sequence above.
 - Any production-readiness, deployment or scale claim.
 

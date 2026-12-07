@@ -1,17 +1,25 @@
 export type QueryFilters = Record<string, string | number | boolean | undefined>;
 
+// Root keys are invalidation prefixes. Keep them as the first element of the
+// matching parametric key so one invalidateQueries call refreshes every filter
+// variant and detail view for that resource.
 export const queryKeys = {
   me: ["auth", "me"] as const,
   knowledgeBases: ["knowledge-bases"] as const,
   knowledgeBase: (kbId: string) => ["knowledge-bases", kbId] as const,
+  documentsRoot: ["documents"] as const,
   documents: (filters: QueryFilters = {}) => ["documents", filters] as const,
   document: (documentId: string) => ["documents", documentId] as const,
   documentVersions: (documentId: string) => ["documents", documentId, "versions"] as const,
   documentJobs: (documentId: string) => ["documents", documentId, "jobs"] as const,
+  duplicatesRoot: ["duplicates"] as const,
   duplicates: (filters: QueryFilters = {}) => ["duplicates", filters] as const,
   adminStats: ["admin", "stats"] as const,
+  usersRoot: ["users"] as const,
   users: (filters: QueryFilters = {}) => ["users", filters] as const,
+  auditLogsRoot: ["audit-logs"] as const,
   auditLogs: (filters: QueryFilters = {}) => ["audit-logs", filters] as const,
+  conversationsRoot: ["conversations"] as const,
   conversations: (filters: QueryFilters = {}) => ["conversations", filters] as const,
   conversation: (conversationId: string) => ["conversations", conversationId] as const,
   messages: (conversationId: string) => ["conversations", conversationId, "messages"] as const,

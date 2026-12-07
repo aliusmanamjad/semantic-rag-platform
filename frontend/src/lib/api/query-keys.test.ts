@@ -14,4 +14,28 @@ describe("queryKeys", () => {
     ]);
     expect(queryKeys.messages("conv-1")).toEqual(["conversations", "conv-1", "messages"]);
   });
+
+  it("keeps every parametric key under its invalidation root", () => {
+    expect(queryKeys.documents({})).toEqual([...queryKeys.documentsRoot, {}]);
+    expect(queryKeys.document("doc-1")).toEqual([...queryKeys.documentsRoot, "doc-1"]);
+    expect(queryKeys.documentVersions("doc-1")).toEqual([
+      ...queryKeys.documentsRoot,
+      "doc-1",
+      "versions",
+    ]);
+    expect(queryKeys.duplicates({ status: "PENDING" })).toEqual([
+      ...queryKeys.duplicatesRoot,
+      { status: "PENDING" },
+    ]);
+    expect(queryKeys.users({})).toEqual([...queryKeys.usersRoot, {}]);
+    expect(queryKeys.auditLogs({})).toEqual([...queryKeys.auditLogsRoot, {}]);
+    expect(queryKeys.conversations({})).toEqual([...queryKeys.conversationsRoot, {}]);
+    expect(queryKeys.conversation("conv-1")).toEqual([...queryKeys.conversationsRoot, "conv-1"]);
+    expect(queryKeys.messages("conv-1")).toEqual([
+      ...queryKeys.conversationsRoot,
+      "conv-1",
+      "messages",
+    ]);
+    expect(queryKeys.knowledgeBase("kb-1")).toEqual([...queryKeys.knowledgeBases, "kb-1"]);
+  });
 });

@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 
 interface ErrorPageProps {
   error: unknown;
-  reset: () => void;
+  retry: () => void;
 }
 
-export default function ErrorPage({ error, reset }: ErrorPageProps) {
+export default function ErrorPage({ error, retry }: ErrorPageProps) {
   const requestId =
     error instanceof ApiError
       ? error.requestId
@@ -25,7 +25,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
         description="This view could not be loaded. Try again, or return home if the problem continues."
         requestId={requestId === "" ? undefined : requestId}
       >
-        <Button type="button" onClick={reset}>
+        <Button type="button" onClick={retry}>
           Try again
         </Button>
       </ErrorState>

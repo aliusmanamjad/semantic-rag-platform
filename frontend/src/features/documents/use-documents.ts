@@ -12,10 +12,9 @@ import {
   uploadDocument,
 } from "@/lib/api/mutations";
 import { apiQueries } from "@/lib/api/queries";
+import { queryKeys } from "@/lib/api/query-keys";
 import type { Document } from "@/lib/api/types";
 import { shouldPollDocument, type DocumentStatus } from "./status";
-
-const documentsRoot = ["documents"] as const;
 
 export type DocumentFilters = {
   kb_id?: string;
@@ -27,7 +26,11 @@ export type DocumentFilters = {
 
 export function useDocuments(filters: DocumentFilters) {
   const queryClient = useQueryClient();
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: documentsRoot });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.documentsRoot });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
+  };
   const query = useQuery({
     ...apiQueries.documents(filters),
     refetchInterval: (current) => {

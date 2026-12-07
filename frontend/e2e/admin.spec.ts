@@ -135,3 +135,56 @@ test("admin document library has no axe violations", async ({ page }) => {
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("mock admin changes another user's role but cannot edit self", async ({ page }) => {
+  test.skip(!mocking, "requires mock API fixtures");
+  await signIn(page);
+  await page.goto("/admin/users");
+
+  const selfRow = page.getByRole("row").filter({ hasText: "admin@example.invalid" });
+  await expect(selfRow.getByRole("button", { name: "Edit access" })).toBeDisabled();
+
+  const row = page.getByRole("row").filter({ hasText: "analyst@example.invalid" });
+  await expect(row.getByText("User", { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: "Edit access" }).click();
+
+  await expect(page.getByRole("dialog")).toContainText("Edit user access");
+  await page.getByLabel("Role").click();
+  await page.getByRole("option", { name: "Admin" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByText("User access updated.")).toBeVisible();
+  await expect(row.getByText("Admin", { exact: true })).toBeVisible();
+});
+
+test("mock admin creates and revokes an API key", async ({ page }) => {
+  test.skip(!mocking, "requires mock API fixtures");
+  await signIn(page);
+  await page.goto("/admin/api-keys");
+
+  await page.getByRole("button", { name: "Create API key" }).click();
+  await page.getByLabel("Name").fill("E2E reporting key");
+  await page.getByRole("checkbox", { name: "Product manuals" }).check();
+  await page.getByRole("button", { name: "Create key" }).click();
+
+  await expect(page.getByRole("heading", { name: "API key created" })).toBeVisible();
+  await expect(page.getByText("mock-key-never-real")).toBeVisible();
+
+  // The list refetches from the mock API, proving mutation invalidation works.
+  const row = page.getByRole("row").filter({ hasText: "E2E reporting key" });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
+  await expect(row.getByText("Revoked", { exact: true })).toBeVisible();
+});
+
+for (const path of ["/admin/users", "/admin/audit", "/admin/api-keys", "/api-info"]) {
+  test(`admin management page has no axe violations: ${path}`, async ({ page }) => {
+    test.skip(!mocking, "requires mock API fixtures");
+    await signIn(page);
+    await page.goto(path);
+    await page.getByRole("main").waitFor();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+}

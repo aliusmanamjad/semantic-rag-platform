@@ -23,7 +23,10 @@ export interface KnowledgeBasesController {
 export function useKnowledgeBases(): KnowledgeBasesController {
   const queryClient = useQueryClient();
   const query = useQuery(apiQueries.knowledgeBases());
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.knowledgeBases });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.knowledgeBases });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
+  };
   const create = useMutation({ mutationFn: createKnowledgeBase, onSuccess: invalidate });
   const update = useMutation({
     mutationFn: ({ id, body }: { id: string; body: KnowledgeBaseWrite }) =>
