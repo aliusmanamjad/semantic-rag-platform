@@ -386,7 +386,7 @@
 ## 2026-12-07 — Trusted-proxy and same-origin hardening (D-067)
 **Completed:** `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-For` are honoured only when `TRUST_PROXY_HEADERS=true` and the direct peer is listed in the new `TRUSTED_PROXY_IPS` allow-list (comma-separated IPs/CIDRs, validated when settings load). The same-origin guard resolves the browser-facing scheme and host only from a trusted peer and compares both against `Origin`; unsafe requests carrying an `access`, `refresh` or `pubsid` cookie are rejected when `Origin` is absent, while API-key clients may omit it. Rate-limit identity uses the direct peer unless the proxy is allow-listed. `create_app` logs a warning when trust is enabled with an empty allow-list. `.env.example`, README, ARCHITECTURE §13 and D-067 document the setting.
 
-**Files:** `backend/src/app/core/proxy.py` (new), `backend/src/app/api/deps.py`, `backend/src/app/api/v1/auth.py`, `backend/src/app/core/{config,rate_limit}.py`, `backend/src/app/main.py`, `backend/tests/unit/{test_proxy.py (new),test_config.py}`, `backend/tests/api/{test_live_chat_origin.py,test_auth.py}`, `backend/tests/conftest.py`, `.env.example`, `README.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `COMPLETION_PLAN.md`.
+**Files:** `backend/src/app/core/proxy.py` (new), `backend/src/app/api/deps.py`, `backend/src/app/api/v1/auth.py`, `backend/src/app/core/{config,rate_limit}.py`, `backend/src/app/main.py`, `backend/tests/unit/{test_proxy.py (new),test_config.py}`, `backend/tests/api/{test_live_chat_origin.py,test_auth.py}`, `backend/tests/conftest.py`, `.env.example`, `README.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `COMPLETION_PLAN.md`, `docs/X1_SLICE_PLAN.md` (new).
 
 **Tests performed (results):**
 - `uv lock --check`, `uv run ruff check src tests migrations`, `uv run ruff format --check src tests migrations` (170 files), `uv run mypy` (50 files) and `uv run alembic check` — pass; no migration.
@@ -397,6 +397,6 @@
 
 **Fixes made during this task:** the shared `TestClient` now sends `Origin: http://testserver` because the guard rejects cookie-authenticated unsafe requests without it (browser-like behaviour); the two auth rate-limit tests use distinct direct peer addresses instead of a spoofable `X-Forwarded-For` header, which also exercises the limiter identity path; trusted-proxy tests build apps with a controllable ASGI peer address. The startup warning names the empty allow-list so a misconfigured deployment is visible instead of silently ignoring forwarded headers.
 
-**Known issue:** `TRUST_PROXY_HEADERS=true` with an empty `TRUSTED_PROXY_IPS` now ignores forwarded headers by design (startup warning). Live-chat Playwright remains opt-in. X1 has not started.
+**Known issue:** `TRUST_PROXY_HEADERS=true` with an empty `TRUSTED_PROXY_IPS` now ignores forwarded headers by design (startup warning). Live-chat Playwright remains opt-in. X1 has not started; its proposed scope is `docs/X1_SLICE_PLAN.md`.
 
 **Gate status:** D-067 is complete at its gate. S1/F7 and D-067 are committed locally on `s0/baseline`; no push was performed. X1 and the X2–X10 packages require explicit approval.
