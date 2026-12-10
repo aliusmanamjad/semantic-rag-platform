@@ -1,27 +1,26 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Sidebar, type SidebarItem } from "@/components/layout/sidebar";
-
-const items: SidebarItem[] = [
-  { href: "/dashboard", label: "Workspace" },
-  { href: "/admin", label: "Overview" },
-  { href: "/admin/knowledge-bases", label: "Knowledge bases" },
-  { href: "/admin/documents", label: "Documents" },
-  { href: "/admin/duplicates", label: "Duplicates" },
-  { href: "/admin/users", label: "Users" },
-  { href: "/admin/audit", label: "Audit log" },
-  { href: "/admin/api-keys", label: "API keys" },
-];
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { Sidebar } from "@/components/layout/sidebar";
+import { adminSections } from "./navigation";
 
 function activeItem(pathname: string): string | undefined {
-  const candidates = items
-    .map((item) => item.href)
-    .filter((href) => href !== "/dashboard" && pathname.startsWith(href));
-  return candidates.sort((a, b) => b.length - a.length)[0] ?? pathname;
+  const hrefs = adminSections.flatMap((section) => section.items.map((item) => item.href));
+  const matches = hrefs.filter(
+    (href) => pathname === href || (href.startsWith("/admin") && pathname.startsWith(href)),
+  );
+  return matches.sort((a, b) => b.length - a.length)[0];
 }
 
 export function AdminNav() {
   const pathname = usePathname();
-  return <Sidebar items={items} activeHref={activeItem(pathname)} title="Administration" />;
+  return (
+    <Sidebar sections={adminSections} activeHref={activeItem(pathname)} title="Administration" />
+  );
+}
+
+export function AdminMobileNav() {
+  const pathname = usePathname();
+  return <MobileNav sections={adminSections} activeHref={activeItem(pathname)} />;
 }

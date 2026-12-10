@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import logging
 from getpass import getpass
+from pathlib import Path
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,6 +19,7 @@ from app.db.models.auth import User
 from app.db.models.catalog import KnowledgeBase
 from app.db.session import create_db_engine, create_session_factory
 from app.services.audit import AuditService
+from app.services.web_corpus import CrawlConfig, WebCorpusCrawler
 from rag.domain.errors import ConflictError
 
 logger = logging.getLogger(__name__)
@@ -38,7 +41,21 @@ def main() -> None:
         choices=[level.value for level in KBAccessLevel],
         default=KBAccessLevel.PRIVATE.value,
     )
+    crawl = commands.add_parser("crawl-website", help="Acquire a website into the local corpus")
+    crawl.add_argument("--url", required=True)
+    crawl.add_argument("--max-pages", type=int, default=30)
+    crawl.add_argument(
+        "--download-base",
+        action="append",
+        default=[],
+        help="Base path for filename lists found in page props (repeatable)",
+    )
+    crawl.add_argument("--output", help="Output directory (defaults to <data>/websites)")
     args = parser.parse_args()
+
+    if args.command == "crawl-website":
+        _crawl_website(settings, args.url, args.max_pages, args.download_base, args.output)
+        return
 
     engine = create_db_engine(settings)
     try:
@@ -91,6 +108,25 @@ def _create_kb(session: Session, name: str, description: str | None, access_leve
         session.rollback()
         raise ConflictError("Knowledge base already exists.") from exc
     logger.info("Knowledge base created", extra={"kb_id": str(kb.id), "kb_name": kb.name})
+
+
+def _crawl_website(
+    settings: Settings,
+    url: str,
+    max_pages: int,
+    download_bases: list[str],
+    output: str | None,
+) -> None:
+    target = Path(output) if output else settings.documents_dir.parent / "websites"
+    config = CrawlConfig(max_pages=max_pages, download_bases=tuple(download_bases))
+    with httpx.Client(headers={"User-Agent": "semantic-rag-corpus/1.0"}) as client:
+        manifest = WebCorpusCrawler(client, target, config).crawl(url)
+    logger.info(
+        "Captured %s pages and %s documents into %s",
+        len(manifest["pages"]),
+        len(manifest["documents"]),
+        target,
+    )
 
 
 if __name__ == "__main__":

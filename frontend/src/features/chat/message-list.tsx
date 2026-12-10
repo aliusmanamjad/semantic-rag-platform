@@ -29,7 +29,7 @@ export function MessageList({
       aria-label="Conversation"
       aria-live="polite"
       aria-relevant="additions text"
-      className="flex max-h-[55vh] min-h-48 flex-col gap-3 overflow-y-auto rounded-card border bg-muted/20 p-3"
+      className="flex max-h-[55vh] min-h-48 flex-col gap-3 overflow-y-auto rounded-card border bg-muted/20 p-3 lg:max-h-none lg:flex-1"
     >
       {messages.map((message) => (
         <MessageBubble key={message.id} message={message} />

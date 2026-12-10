@@ -26,6 +26,9 @@ test-results/
 data/documents/*/*
 data/extracted/*
 data/ocr/*
+data/websites/*
+backend/data/
+backend/.eval/
 !data/**/.gitkeep
 # model caches
 .cache/

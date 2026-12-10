@@ -128,7 +128,7 @@ export function ConversationSidebar({
                 )}
               >
                 <span className="block truncate">{conversation.title}</span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-xs text-secondary-foreground">
                   {messageLabel(conversation.message_count)}
                 </span>
               </button>

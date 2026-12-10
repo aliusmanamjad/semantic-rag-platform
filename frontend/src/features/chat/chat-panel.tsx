@@ -28,7 +28,7 @@ export function ChatPanel({
   onStop,
 }: ChatPanelProps) {
   return (
-    <section className="flex min-h-[36rem] flex-col gap-4" aria-label="Chat">
+    <section className="flex min-h-[36rem] flex-col gap-4 lg:h-full lg:min-h-0" aria-label="Chat">
       {streamError !== null && (
         <p
           role="alert"

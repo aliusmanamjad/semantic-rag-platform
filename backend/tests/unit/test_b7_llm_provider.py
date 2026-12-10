@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -39,6 +41,23 @@ def test_stream_parses_delta_frames_and_stops(test_settings: Settings) -> None:
     assert tokens == ["Hel", "lo"]
     assert len(seen) == 1
     assert seen[0].url.path.endswith("/chat/completions")
+
+
+def test_reasoning_effort_is_sent_only_when_configured(test_settings: Settings) -> None:
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, content=b"data: [DONE]\n\n")
+
+    base = test_settings.model_copy(update={"llm_max_attempts": 1, "llm_reasoning_effort": None})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        list(OpenAiCompatibleLlmProvider(base, client).stream(_MESSAGES, _CONFIG))
+        configured = base.model_copy(update={"llm_reasoning_effort": "none"})
+        list(OpenAiCompatibleLlmProvider(configured, client).stream(_MESSAGES, _CONFIG))
+
+    assert "reasoning_effort" not in bodies[0]
+    assert bodies[1]["reasoning_effort"] == "none"
 
 
 def test_non_success_status_is_service_unavailable(test_settings: Settings) -> None:

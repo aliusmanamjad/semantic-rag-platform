@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import time
 import uuid
@@ -283,3 +284,48 @@ def test_inbox_scan_only_enqueues_stable_pdfs(
     assert not old.exists()
     assert young.exists() and partial.exists()
     assert list(Path(test_settings.documents_dir).glob("*/*.pdf"))
+
+
+def test_web_captures_requires_admin_and_reports_manifest(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    regular_user: User,
+    sign_in,
+    test_settings,
+) -> None:
+    _app, client = api
+    assert client.get("/api/v1/documents/web-captures").status_code == 401
+    sign_in(regular_user.email)
+    assert client.get("/api/v1/documents/web-captures").status_code == 403
+    sign_in(admin_user.email)
+    empty = client.get("/api/v1/documents/web-captures")
+    assert empty.status_code == 200
+    assert empty.json()["available"] is False
+
+    websites = test_settings.documents_dir.parent / "websites"
+    websites.mkdir(parents=True)
+    (websites / "manifest.json").write_text(
+        json.dumps(
+            {
+                "base": "https://lda.gop.pk",
+                "fetched_at": "2026-12-10T00:00:00+00:00",
+                "pages": [{"url": "https://lda.gop.pk/"}],
+                "documents": [
+                    {
+                        "filename": "NOC.pdf",
+                        "heading": "One Window Application Forms",
+                        "status": 200,
+                        "bytes": 10,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    captured = client.get("/api/v1/documents/web-captures")
+    assert captured.status_code == 200
+    body = captured.json()
+    assert body["available"] is True
+    assert body["page_count"] == 1
+    assert body["document_count"] == 1
+    assert body["documents"][0]["filename"] == "NOC.pdf"

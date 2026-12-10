@@ -91,7 +91,10 @@ export function LoginForm({ registrationEnabled }: { registrationEnabled: boolea
       {registrationEnabled && (
         <p className="text-center text-sm text-muted-foreground">
           Need an account?{" "}
-          <Link href="/register" className="text-primary underline-offset-4 hover:underline">
+          <Link
+            href="/register"
+            className="text-primary underline underline-offset-4 hover:opacity-80"
+          >
             Create one
           </Link>
         </p>

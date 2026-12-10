@@ -77,13 +77,16 @@ class OpenAiCompatibleLlmProvider:
         return headers
 
     def _payload(self, messages: Sequence[LlmMessage], config: LlmConfig) -> dict[str, object]:
-        return {
+        payload: dict[str, object] = {
             "model": config.model_id,
             "messages": [{"role": item.role, "content": item.content} for item in messages],
             "temperature": config.temperature,
             "max_tokens": config.max_tokens,
             "stream": True,
         }
+        if self._settings.llm_reasoning_effort is not None:
+            payload["reasoning_effort"] = self._settings.llm_reasoning_effort
+        return payload
 
     def _tokens(
         self, context: AbstractContextManager[httpx.Response], response: httpx.Response

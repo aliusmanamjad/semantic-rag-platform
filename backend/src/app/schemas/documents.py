@@ -34,6 +34,22 @@ class DocumentPage(BaseModel):
     offset: int
 
 
+class WebCaptureDocument(BaseModel):
+    filename: str
+    heading: str
+    status: int
+    bytes: int | None = None
+
+
+class WebCaptureSummary(BaseModel):
+    available: bool
+    base: str | None = None
+    fetched_at: datetime | None = None
+    page_count: int = Field(default=0, ge=0)
+    document_count: int = Field(default=0, ge=0)
+    documents: list[WebCaptureDocument] = Field(default_factory=list)
+
+
 class DocumentVersionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

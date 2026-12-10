@@ -1,6 +1,9 @@
 "use client";
 
+import { PanelLeft } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ChatPanel } from "./chat-panel";
 import { ConversationSidebar } from "./conversation-sidebar";
 import { conversationErrorMessage } from "./errors";
@@ -12,6 +15,7 @@ export function ChatView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const chat = useChat({
     mode: "authenticated",
     conversationId: selectedId,
@@ -38,14 +42,35 @@ export function ChatView() {
   };
 
   return (
-    <div className="grid min-h-[36rem] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <ConversationSidebar
-        controller={controller}
-        selectedId={selectedId}
-        onSelect={(id) => setSelectedId(id === "" ? null : id)}
-        onCreated={setSelectedId}
-      />
-      <div className="min-w-0 space-y-2">
+    <div className="grid gap-4 lg:h-[calc(100vh-12rem)] lg:min-h-[32rem] lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full justify-start lg:hidden"
+          aria-expanded={listOpen}
+          aria-controls="conversation-panel"
+          onClick={() => setListOpen((open) => !open)}
+        >
+          <PanelLeft className="size-4" aria-hidden="true" />
+          {listOpen ? "Hide conversations" : "Conversations"}
+        </Button>
+        <div
+          id="conversation-panel"
+          className={cn("min-h-0 lg:block", listOpen ? "block" : "hidden")}
+        >
+          <ConversationSidebar
+            controller={controller}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              setSelectedId(id === "" ? null : id);
+              setListOpen(false);
+            }}
+            onCreated={setSelectedId}
+          />
+        </div>
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-col gap-2">
         {startError !== null && (
           <p
             role="alert"

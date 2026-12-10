@@ -10,7 +10,9 @@ from app.api.deps import (
     AdminDep,
     access_context,
     document_service_dependency,
+    settings_dependency,
 )
+from app.core.config import Settings
 from app.schemas.documents import (
     DocumentDetail,
     DocumentPage,
@@ -18,8 +20,11 @@ from app.schemas.documents import (
     DocumentVersionRead,
     InboxScanResult,
     ProcessingJobRead,
+    WebCaptureDocument,
+    WebCaptureSummary,
 )
 from app.services.document_actions import DocumentLifecycleService
+from app.services.web_corpus import load_manifest
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -73,6 +78,40 @@ def upload_document(
 )
 def scan_inbox(admin: AdminDep, service: ServiceDep) -> InboxScanResult:
     return service.scan_inbox(admin.id)
+
+
+@router.get(
+    "/web-captures",
+    response_model=WebCaptureSummary,
+    summary="Website corpus captures",
+)
+def web_captures(
+    admin: AdminDep,
+    settings: Annotated[Settings, Depends(settings_dependency)],
+) -> WebCaptureSummary:
+    """Report the locally captured website corpus, if one exists."""
+    _ = admin
+    manifest = load_manifest(settings.documents_dir.parent / "websites")
+    if manifest is None:
+        return WebCaptureSummary(available=False)
+    documents = [
+        WebCaptureDocument(
+            filename=str(item.get("filename", "")),
+            heading=str(item.get("heading", "")),
+            status=int(item.get("status") or 0),
+            bytes=item.get("bytes"),
+        )
+        for item in manifest.get("documents", [])
+        if isinstance(item, dict)
+    ]
+    return WebCaptureSummary(
+        available=True,
+        base=manifest.get("base"),
+        fetched_at=manifest.get("fetched_at"),
+        page_count=len(manifest.get("pages", [])),
+        document_count=len(documents),
+        documents=documents,
+    )
 
 
 @router.get("/{doc_id}", response_model=DocumentDetail, summary="Get document detail")

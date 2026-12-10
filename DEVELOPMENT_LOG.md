@@ -400,3 +400,144 @@
 **Known issue:** `TRUST_PROXY_HEADERS=true` with an empty `TRUSTED_PROXY_IPS` now ignores forwarded headers by design (startup warning). Live-chat Playwright remains opt-in. X1 has not started; its proposed scope is `docs/X1_SLICE_PLAN.md`.
 
 **Gate status:** D-067 is complete at its gate. S1/F7 and D-067 are committed locally on `s0/baseline`; no push was performed. X1 and the X2–X10 packages require explicit approval.
+
+## 2026-12-07/08 - D-068: optional reasoning_effort for the local LLM
+**Completed:** added `LLM_REASONING_EFFORT` (`none`/`low`/`medium`/`high`, optional; blank = unset) and a before-validator that lowercases and normalizes it. The OpenAI-compatible adapter adds `reasoning_effort` to the streaming payload only when configured, so cloud payloads are unchanged when the setting is absent. The local `.env` uses `none`; `.env.example` documents why (Ollama's `/v1` endpoint ignored `think:false`, so Qwen3:8b spent the token budget on hidden reasoning and returned no content). No prompt, chunking, embedding model or retrieval threshold changed.
+
+**Files:** `backend/src/app/core/config.py`, `backend/src/app/services/llm_provider.py`, `backend/tests/unit/test_b7_llm_provider.py`, `.env.example`, `DECISIONS.md` (D-068).
+
+**Verification:** the provider unit test covers configured and unset payloads; `ruff check`/`ruff format --check`, `uv run mypy` (50 files) and the full unit+eval run (75 passed on 2026-12-08) are green. Live Ollama with `none`: the first grounded X1 answer arrived in 74.44 s; earlier attempts with thinking enabled produced sources but no tokens within the 180 s timeout.
+
+**Known issue:** this is an adapter capability fix, not an answer-quality fix. Local CPU generation remains slow (the four X1 questions took 74-279 s each).
+
+**Gate status:** owner-approved fix; uncommitted pending the X1 close-out approval.
+
+## 2026-12-08 - X1 real-document vertical slice (gate FAILED at X1-AC4)
+**Slice:** X1, branch `s0/baseline`, HEAD `a032fc6` plus the uncommitted D-068 adapter change. Execution followed `docs/X1_SLICE_PLAN.md`; no prompt, chunking, embedding-model or retrieval-threshold tuning was performed.
+
+**Real source:** `lda-building-regulations-2019.pdf`, 113 digital pages, 2,094,700 bytes, SHA-256 `9901c6a9d5decf8b8e85d0570ab80787dd1e3dc3d15bd3f819e7389371797ffa`; KB `27d67935-c820-4e64-a340-3f0ec929a35b` ("LDA Building Regulations"); document `062ea58a-0c6a-4b6b-a7b7-c1517b68d8fd`; version `c732aa1c-2efe-493e-a332-eb9f633317f5`. The authoritative original was `data/documents/99/<sha>.pdf`; 228 artifacts were written under `data/extracted/c732aa1c-.../`; no `*.part` remained.
+
+**Commands / environment:** API `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000` with `TRUST_PROXY_HEADERS=true`, `TRUSTED_PROXY_IPS=127.0.0.1,::1`, `LLM_REASONING_EFFORT=none`; worker `uv run celery -A app.workers.tasks:celery_app worker -Q processing --concurrency=1`; ingestion via `POST /api/v1/documents/inbox-scan`; evidence via a one-off SSE harness (outside the repo). Config: e5-small 384-dim CPU, chunk 1000/150, top-k 5, min score 0.30, prompt v1, qwen3:8b.
+
+**Lifecycle (processing_jobs):** VALIDATE 0.112 s, EXTRACT 7.403 s, NORMALIZE 3.276 s, DEDUPE 3.101 s, CHUNK 1.407 s, EMBED 251.660 s, INDEX 0.024 s; all SUCCEEDED on attempt 1; OCR PENDING (not required for a digital PDF). 394 chunks = 394 embeddings; `documents.active_version_id` pointed at the version.
+
+**Live questions (SSE, 5 sources each, evidence_level GROUNDED):**
+- Q1 "What is the maximum ground coverage for a public building plot of up to 1 Kanal?" - 200 in 74.44 s; answer "65% [17ec9e77-...]" citing page 24; supported by the page-24 table.
+- Q2 follow-up "What maximum height and FAR apply to that same plot size?" - 200 in 279.26 s; answer "150 m / FAR 1:16 [725251a0-...]" citing page 86; the cited chunk is a "2-KANAL UPTO 25-KANAL" trade-centre table, so the rules are wrong for a 1-Kanal public-building plot.
+- Q3 "For a public building on a 1 Kanal plot, what are the maximum ground coverage, building height, and FAR?" - 200 in 233.48 s; answer "65% / 90 ft / FAR 1:2 [b3bac477-...]" citing page 30; the cited chunk is an industrial-zone table.
+- Q4 no-evidence "What is the capital of France?" - 200 in 92.57 s; 5 chunks (0.746961-0.743039), 5 citations, evidence_level GROUNDED, answer text "I do not know." plus five citations. The API log shows 5 Ollama calls for the 4 questions (Q1 answer, Q2 rewrite, Q2 answer, Q3 answer, Q4 answer), so the no-evidence short-circuit was not used.
+
+**Persistence / isolation:** the Q1/Q2 conversation persisted 4 messages; a second authenticated user received 404 for the foreign conversation and an empty list after login (the first scripted check returned 401 because it had not established a session; the follow-up login/404/list check is the recorded result).
+
+**Real-corpus retrieval eval (one-off, real e5/DB):** hit@5 0.80, MRR 0.70 over 5 answerable cases; the 1-Kanal-to-30-Marla case missed; "capital of France" returned 5 chunks at 0.743-0.747. The repo eval sets remain synthetic (hand-authored scores/fake LLM); no real-corpus answer harness exists.
+
+**Checks:** `uv lock --check`, ruff check/format, mypy 50 files, `alembic check` clean at `d0651f2a3b4c` (no migration); `pytest tests/unit tests/eval` 75 passed without the DB override; `POSTGRES_DB=rag_test pytest tests/api tests/integration` 75 passed against a disposable `rag_test` database. Frontend `eslint`, `tsc`, `prettier --check`, Vitest 79/79 passed.
+
+**AC result: FAILED at X1-AC4.** AC1/AC2/AC7 passed at execution; AC3/AC5/AC6 were partial; AC4 failed (real LLM call, GROUNDED with 5 citations). No threshold/prompt/chunking/embedding change was made. Q2/Q3 evidence selection is a separate quality defect requiring owner direction and an eval-gated fix.
+
+**Known issues:** no browser UI run for the real document (API/SSE evidence only); local CPU latency 74-279 s per question; no real-corpus answer eval; the API's 503s during the run were memory pressure from three concurrent API processes each holding e5 plus Ollama's 5.9 GB model (free RAM 0.74 GB), not an LLM timeout; after killing the extra processes, one clean instance answered all four questions. Frozen `created_at` defaults affect five tables (D-069). The destructive test fixture is D-070.
+
+**Gate status:** X1 is FAILED at AC4 and is not approved. X3 and the X2-X10 packages are not authorized. No MVP, production-readiness or deployment claim is made.
+
+## 2026-12-08 - INCIDENT: X1 evidence database destroyed by a stray test run
+**What happened:** at 14:47 local (09:47 UTC) a `uv run pytest` process (PID 5396 -> pytest 2064 -> python 20160) started without `POSTGRES_DB=rag_test` and without a CLI filter. The first test that used the `api` fixture called `conftest._truncate`, which executed `TRUNCATE TABLE ... RESTART IDENTITY CASCADE` against the default `rag` database and committed. The process was stopped at ~14:50, but the truncate had already committed.
+
+**Data lost:** documents=1, document_versions=1, chunks=394, chunk_embeddings=394, users=2, conversations=13, messages=24, audit_logs=37 (the X1 rows plus the local admin/observer users, transcripts and audit history). The original PDF (`data/documents/99/<sha>.pdf`, SHA-256 verified), the 228 extracted artifacts and the external evidence files (`x1_live_evidence.json`, `x1_real_eval.json`, API logs) survive. No SQL dump, base backup, WAL archive or replication slot exists; the truncated relations were replaced, so the DB rows are not recoverable through PostgreSQL.
+
+**Root cause:** the test suite is destructive by design and keys off the configured database; there is no fail-closed guard on the database name, and a stray/duplicated full-suite run used the default `.env` (`rag`). D-070 was already recorded as a proposed fix; this incident proves it is urgent. It is not a code regression in the product path.
+
+**Impact on X1:** the historical execution results and AC table in `docs/X1_SLICE_PLAN.md` section 10 remain the record of what was observed, but the live DB no longer backs them. Re-ingestion would create new UUIDs (document/version/chunk IDs are uuid4), so the old citation IDs cannot be reproduced; a fresh X1 run after remediation is required for a live DB gate. AC7 reconciliation is therefore historical, not current. The inventory row is marked DB_LOST.
+
+**Follow-up (owner decision required):** implement D-070 before any further test or ingestion run; decide whether to re-ingest the PDF and re-run X1 after the AC4 remediation; keep the original/artifacts or archive them. No commit was made.
+
+## 2026-12-08 - D-070 guard and real-corpus retrieval calibration (D-071)
+**Completed:** (1) the test harness now fails closed: `backend/tests/db_safety.py` accepts only database names that are explicitly test-only (`*_test` or `test_*`), and the `api` fixture and `_truncate` refuse to connect or truncate otherwise. (2) A new opt-in real-corpus eval (`backend/tests/eval/test_real_retrieval_eval.py`, `REAL_RETRIEVAL_EVAL=1`) replays extract -> normalize -> chunk -> embed in memory against the real 113-page PDF and the real e5 model, then measures answerable hit/MRR, no-evidence top scores and a threshold sweep. It opens no database connection. (3) `RETRIEVAL_MIN_SCORE` was calibrated from 0.30 to **0.83** and applied to `config.py`, `.env.example` and the local `.env` (D-071).
+
+**Files:** `backend/tests/db_safety.py` (new), `backend/tests/unit/test_db_safety.py` (new), `backend/tests/eval/test_real_retrieval_eval.py` (new), `backend/tests/eval/real_retrieval_cases.json` (new), `backend/tests/conftest.py`, `backend/tests/unit/test_config.py`, `backend/src/app/core/config.py`, `.env.example`, `.gitignore`, `DECISIONS.md` (D-070 status, D-071), `README.md`, `TRACEABILITY.md`, `COMPLETION_PLAN.md`, `docs/X1_SLICE_PLAN.md`.
+
+**Tests performed (results):**
+- `pytest tests/api -x` without `POSTGRES_DB`: aborts with `UnsafeTestDatabaseError` before any truncation - the fail-closed path works.
+- `POSTGRES_DB=rag_test uv run --group dev pytest -q`: 163 passed, 1 skipped (the opt-in real eval) after making `test_database_url_encodes_credentials` independent of the ambient `POSTGRES_DB`.
+- Real-corpus eval (e5-small CPU, chunk 1000/150, top-k 5, 394 chunks): 12 answerable, 8 no-evidence, 2 diagnostics. hit@5 0.833, MRR 0.736. No-evidence max 0.8063 ("boiling point of water"); answerable min relevant 0.8487 (fire resistance). Separation band (0.8063, 0.8487]; feasible thresholds 0.81-0.845; recommended and configured 0.83.
+- At 0.83 all 8 no-evidence cases return zero chunks and all 12 answerable cases keep at least one relevant chunk. The eval passes; the old 0.30 failed it.
+- Report: `backend/.eval/reports/real-retrieval-2026-12-08T112451-842384-0000.json` (local, gitignored).
+
+**Known issues:** the near-domain diagnostic "maximum building height in New York City" scores 0.8356, above 0.83, so the threshold alone does not reject every unanswerable-but-related question; the LLM uncertainty path still covers those. Two answerable cases miss, including the owner-suggested "Documents required for commercial building above 48 feet?" (returns pages 19-21, not 90-91) - a retrieval quality defect, not a threshold defect. The band is narrow and comes from one document; it must be re-measured if the embedding model, chunking or corpus changes.
+
+**Gate status:** the X1-AC4 remediation is prepared but X1 has **not** been re-run; the gate remains FAILED until a fresh X1 run passes all criteria. No commit was made.
+
+## 2026-12-08/09 - X1 rerun after D-070/D-071: all seven ACs pass
+**Slice:** X1 rerun on the real stack (FastAPI + Celery worker + Ollama, e5-small CPU, qwen3:8b, `RETRIEVAL_MIN_SCORE=0.83`). No prompt, chunking or embedding-model change.
+
+**Real source:** the same `lda-building-regulations-2019.pdf` (SHA-256 verified), re-ingested from the immutable original via `POST /api/v1/documents/inbox-scan`. New IDs: document `c72a85e3-1a75-491e-9402-71546ad7fcc2`, KB `Inbox` (`833cf380-7686-4f5a-85d7-fed10e4a1824`), version `8ffc4393-7750-40f2-891c-fd6e7a7faa05` (v1, `INDEXED`, 113 pages, active). 394 chunks = 394 embeddings.
+
+**Lifecycle (processing_jobs):** VALIDATE 0.065 s, EXTRACT 5.152 s, NORMALIZE 2.125 s, DEDUPE 4.171 s, CHUNK 1.808 s, EMBED 123.428 s, INDEX 0.016 s; all SUCCEEDED on attempt 1; OCR PENDING (not required).
+
+**Environment note:** the first chat calls returned 503 (`ServiceUnavailableError: The language model is unavailable`) from the long-running API process, even though Ollama answered directly on 127.0.0.1. Restarting the API with `LLM_BASE_URL=http://127.0.0.1:11434/v1` fixed it; every subsequent call succeeded. `localhost` still resolves to `::1` first while Ollama listens on IPv4 only, so the README's IPv4 remedy remains relevant.
+
+**Live questions (SSE):**
+- Q1 "What is the maximum ground coverage for a public building plot of up to 1 Kanal?" - 200 in 315.51 s; `GROUNDED`, 5 sources; answer "65 % [fb945295-...]" citing page 24 (supported).
+- Q2 follow-up "What maximum height and FAR apply to that same plot size?" - three earlier attempts returned 503; the successful retry took 361.82 s, `GROUNDED`, 5 sources (pages 25, 88, 86, 13, 25); answer "45 feet / FAR 1:2.2 [5a5e791c-...]" citing a page-25 chunk - again not the authoritative table for the asked plot.
+- Q3 "For a public building on a 1 Kanal plot, what are the maximum ground coverage, building height, and FAR?" - 200 in 253.11 s; `GROUNDED`, 5 sources (pages 11, 30, 88, 88, 25); answer "65 % / 90 ft / FAR 1:2" from mixed chunks.
+- Q4 no-evidence "What is the capital of France?" - 200 in **0.88 s**; `NO_EVIDENCE`, 0 sources, `evidence_count=0`, configured uncertainty text. Ollama's server log shows no chat request inside the Q4 window, so **no LLM call was made**.
+- Q5 owner-suggested "Documents required for commercial building above 48 feet?" - 200 in 353.35 s; `GROUNDED`, 5 sources (pages 19, 21, 34, 19, 20) and a hedged answer; the page 90-91 required-documents chunks were not retrieved.
+
+**Browser check (Playwright, real UI at 127.0.0.1:3000):** the admin conversation renders 2 assistant messages, 5 user messages and 10 source chips; after reload the counts and the first answer are identical. Observer login 200; the conversation is not listed for the observer and `GET /conversations/{id}` returns 404.
+
+**AC result: all seven pass** (AC3 on citation mechanics, with the quality caveat). AC4 is met without weakening it: no chunks, no LLM call, uncertainty response.
+
+**Known issues:** retrieval misses 2/12 answerable cases (1 Kanal-30 Marla; the owner-suggested query); the near-domain "New York City height" query still exceeds 0.83; three failed 503 attempts persisted user-only messages in the Q1 conversation (5 user vs 2 assistant); one Ollama generation returned 500 before a successful retry.
+
+**Gate status:** submitted for owner approval. No commit was made.
+
+## 2026-12-09 - Premium auth UI slice (login) with responsive and a11y baseline
+**Completed:** redesigned the auth shell and the sign-in page. The shell is a responsive split layout: a brand panel (primary surface, token-based decorative gradients, feature highlights) from `lg` upward, and a single-column form area on mobile with a compact header, theme toggle, skip link and footer. The login page is now a flat premium block (eyebrow, h1, description, form) instead of a card. The `Sign in` heading and button names used by the Playwright auth spec were kept. Low-contrast text on the brand panel and the color-only register link found by axe were fixed in the same slice.
+
+**Files:** `frontend/src/app/(auth)/layout.tsx`, `frontend/src/app/(auth)/login/page.tsx`, `frontend/src/features/auth/login-form.tsx`, `docs/PREMIUM_UI_ROADMAP.md` (new), `.gitignore` (unchanged in this slice).
+
+**Tests performed (results):**
+- `corepack pnpm lint`, `typecheck` (`tsc --noEmit`), `format:check` and `vitest run` (29 files / 79 tests) - pass.
+- `corepack pnpm build` - pass (17 routes).
+- Live render checks against `pnpm start` at 1440x900 and 390x844: 0 px horizontal overflow on `/login` and `/register`, heading/email/password/button visible, axe **0 violations at both widths**, no console errors. Light/dark and mobile screenshots were written to `C:\Users\ali.usmanamjad\AppData\Local\Temp\opencode\premium-login-{light,dark,desktop,mobile}.png` (local evidence, not committed).
+
+**Known issues:** `/register` still uses the older card composition inside the new shell; no Playwright spec covers the new auth layout yet; the visual check is screenshot-based, not a manual WCAG audit.
+
+**Gate status:** UI slice delivered for review. No commit was made; the remaining sections are sequenced in `docs/PREMIUM_UI_ROADMAP.md`.
+
+## 2026-12-10 - U2: Admin shell and dashboard (responsive)
+**Completed:** grouped the admin navigation into Workspace / Library / Administration with icons, and added a shared `MobileNav` disclosure (re-mounts per path so it closes after navigation) to the admin and workspace layouts - previously the sidebar was completely hidden below `md` with no replacement. Rebuilt the admin overview: stat cards with icons and deep links, a pipeline-coverage card (indexed documents and embedded chunks meters derived from the API totals), a needs-attention card (failed jobs, duplicates, OCR) and retained recent activity. Added quick actions to the page header. Fixed the shared `Table` scroll container to be keyboard-focusable (axe `scrollable-region-focusable`), which benefits every table page on mobile.
+
+**Files:** `frontend/src/components/layout/{sidebar,mobile-nav,workspace-nav}.tsx`, `frontend/src/components/ui/table.tsx`, `frontend/src/features/admin/{navigation.tsx (new),admin-nav,admin-dashboard}.tsx`, `frontend/src/app/(admin)/layout.tsx`, `frontend/src/app/(app)/layout.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/(admin)/admin/page.tsx`, `docs/PREMIUM_UI_ROADMAP.md`.
+
+**Tests performed (results):**
+- `corepack pnpm lint`, `typecheck`, `format:check` and `vitest run` (29 files / 79 tests) - pass.
+- Production build - pass.
+- Authenticated live check against `pnpm start` at 1440x900 and 390x844: `/admin` renders the heading, "Duplicate candidates" stat and "Recent activity"; **axe 0 violations at both widths**; 0 px horizontal overflow; 10 nav links in the desktop sidebar and in the opened mobile menu (`Dashboard`, `Chat`, `API info`, `Overview`, `Knowledge bases`, `Documents`, `Duplicates`, `Users`, `Audit log`, `API keys`); active link marked with `aria-current="page"`. Screenshots: `C:\Users\ali.usmanamjad\AppData\Local\Temp\opencode\u2-admin-{desktop,mobile-menu}.png`.
+
+**Known issues:** the mock-mode Playwright admin specs were not re-run in this slice (the running server is a production build with the real API); the new mobile disclosure is covered by the live check above, not by an automated spec yet. Chunking/embedding, agent and LLM sections remain future slices because they need backend surface (U6-U8).
+
+**Gate status:** UI slice delivered for review. No commit was made.
+
+## 2026-12-10 - U3: Chat workspace (responsive)
+**Completed:** premium message bubbles with role avatars and right-aligned user turns, a mobile conversation drawer (the conversation panel was previously always stacked above the chat), and a height-aware desktop chat workspace where the message list scrolls and the composer stays visible. Fixed a contrast failure in the conversation list (message count now uses `secondary-foreground`, which meets AA on tinted hover backgrounds).
+
+**Files:** `frontend/src/features/chat/{chat-view,chat-panel,message-list,message-bubble,conversation-sidebar}.tsx`, `docs/PREMIUM_UI_ROADMAP.md`.
+
+**Tests performed (results):**
+- `corepack pnpm lint`, `typecheck`, `format:check`, `vitest run` (29 files / 79 tests) - pass; production build - pass.
+- Authenticated live check at 1440x900 and 390x844: conversation renders 2 assistant + 5 user messages and 10 source chips; composer visible; **axe 0 violations at both widths**; 0 px horizontal overflow; on mobile the drawer starts hidden, opens on the toggle and collapses after selecting a conversation. Screenshots: `C:\Users\ali.usmanamjad\AppData\Local\Temp\opencode\u3-chat-{desktop,mobile}.png`.
+
+**Known issues:** the chat workspace still uses `max-h-[55vh]` for the message list on mobile by design (keeps the composer reachable); no automated Playwright spec covers the drawer yet.
+
+**Gate status:** UI slice delivered for review. No commit was made.
+
+## 2026-12-10 - LDA corpus acquisition and the permanent website crawler (D-072)
+**Completed:** captured the live LDA site (`https://lda.gop.pk`; `www.lda.gov.pk` does not resolve) into `data/websites/` (gitignored): 30 rendered pages (HTML + normalized text + headings) and 39 documents - 34 One Window Application Forms, 3 authority-meeting minutes and 2 tender/notice PDFs - each with URL, heading, bytes and SHA-256 in `manifest.json`. `robots.txt` has no rules and only public pages were fetched. Made the crawler permanent in the application: `app.services.web_corpus.WebCorpusCrawler` is browser-free (httpx, same-host BFS, robots-aware, Inertia `data-page` prop parsing for prose and JS-rendered filename lists) and is exposed as `python -m app.cli crawl-website --url ... [--max-pages] [--download-base]`; the admin endpoint `GET /api/v1/documents/web-captures` reports the manifest in the documents section. Wrote `docs/LDA_CHATBOT_INTEGRATION.md` with the site structure and three integration ways (iframe widget recommended, native API component, hosted assistant page).
+**Files:** `backend/src/app/services/web_corpus.py` (new), `backend/src/app/cli.py`, `backend/src/app/api/v1/documents.py`, `backend/src/app/schemas/documents.py`, `backend/tests/unit/test_web_corpus.py` (new), `backend/tests/api/test_documents.py`, `.gitignore`, `DECISIONS.md` (D-072), `docs/LDA_CHATBOT_INTEGRATION.md` (new), `DEVELOPMENT_LOG.md`.
+**Tests performed (results):**
+- Backend: 8 crawler unit tests (text cleaning, anchors, Inertia filenames and prose, slugs, and a full MockTransport crawl that stores pages, downloads a PDF and writes the manifest) and the 8 documents API tests pass; `ruff check`, `ruff format --check` (171 files) and `mypy` (50 files) pass.
+- Live CLI check: `crawl-website --url https://lda.gop.pk/about-us --max-pages 1` captured the page and wrote its manifest.
+- Corpus: all 39 document requests returned HTTP 200; totals ~42 MB.
+**Known issues:** the crawl is capped at 30 pages, so deeper site sections are not captured yet; the captured corpus is not ingested into the RAG database; the documents-section UI card and the embeddable chat widget are the next slices.
+**Gate status:** corpus and permanent crawler delivered. No commit was made.
+

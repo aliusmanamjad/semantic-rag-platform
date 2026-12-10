@@ -23,6 +23,7 @@ from rag.domain.enums import JobStep
 from rag.ports import EmbeddingProvider, LlmProvider
 from tests.b6_support import FakeEmbeddingProvider
 from tests.b7_support import FakeLlmProvider
+from tests.db_safety import require_disposable_database
 
 TEST_PASSWORD = "TestPassphrase123!"
 # Browsers send Origin on every unsafe request; cookie-authenticated requests
@@ -84,6 +85,7 @@ def api(
     llm_provider: LlmProvider,
     embedding_provider: EmbeddingProvider,
 ) -> Iterator[tuple[FastAPI, TestClient]]:
+    require_disposable_database(test_settings.postgres_db)
     app = create_app(
         test_settings,
         processing_queue=processing_queue,
@@ -136,6 +138,7 @@ def _create_user(app: FastAPI, email: str, role: UserRole, settings: Settings) -
 
 
 def _truncate(app: FastAPI) -> None:
+    require_disposable_database(app.state.settings.postgres_db)
     factory = app.state.session_factory
     tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
     with factory() as session:

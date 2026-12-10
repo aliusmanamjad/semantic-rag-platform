@@ -1,0 +1,132 @@
+{
+  "document": {
+    "filename": "lda-building-regulations-2019.pdf",
+    "sha256": "9901c6a9d5decf8b8e85d0570ab80787dd1e3dc3d15bd3f819e7389371797ffa",
+    "page_count": 113
+  },
+  "notes": "Real-corpus retrieval cases. expected_pages are the pages where the governing clause starts; a returned chunk counts as relevant when its page range overlaps them. no_evidence cases are clearly outside the corpus. diagnostic cases are reported but are not part of the pass/fail band.",
+  "cases": [
+    {
+      "id": "public-coverage-1-kanal",
+      "question": "What is the maximum ground coverage for a public building plot of up to 1 Kanal?",
+      "kind": "answerable",
+      "expected_pages": [24]
+    },
+    {
+      "id": "residential-1-kanal-30-marla",
+      "question": "What is the maximum ground coverage, height and FAR for a plot of 1 Kanal to 30 Marla?",
+      "kind": "answerable",
+      "expected_pages": [13, 14]
+    },
+    {
+      "id": "farm-house-minimum",
+      "question": "What is the minimum area for a farm house?",
+      "kind": "answerable",
+      "expected_pages": [13]
+    },
+    {
+      "id": "mosque-minaret-height",
+      "question": "What is the maximum height allowed for mosque minarets?",
+      "kind": "answerable",
+      "expected_pages": [25]
+    },
+    {
+      "id": "public-height-far-1-kanal",
+      "question": "What are the maximum height and FAR for a public building plot of 1 Kanal?",
+      "kind": "answerable",
+      "expected_pages": [24, 25]
+    },
+    {
+      "id": "commercial-above-48-documents",
+      "question": "Documents required for commercial building above 48 feet?",
+      "kind": "answerable",
+      "expected_pages": [90, 91]
+    },
+    {
+      "id": "height-zones",
+      "question": "What are the height zones for buildings such as low rise and mid rise?",
+      "kind": "answerable",
+      "expected_pages": [82]
+    },
+    {
+      "id": "fire-resistance-general",
+      "question": "What are the general fire resistance and fire precaution requirements?",
+      "kind": "answerable",
+      "expected_pages": [36]
+    },
+    {
+      "id": "lift-requirements",
+      "question": "What are the requirements for lifts in buildings?",
+      "kind": "answerable",
+      "expected_pages": [50]
+    },
+    {
+      "id": "basement-foundation",
+      "question": "What are the basement requirements for foundations?",
+      "kind": "answerable",
+      "expected_pages": [49]
+    },
+    {
+      "id": "parking-calculation",
+      "question": "How is the parking requirement calculated?",
+      "kind": "answerable",
+      "expected_pages": [43]
+    },
+    {
+      "id": "subdivision-residential-plots",
+      "question": "Can residential plots in approved housing schemes be subdivided?",
+      "kind": "answerable",
+      "expected_pages": [32]
+    },
+    {
+      "id": "no-evidence-capital",
+      "question": "What is the capital of France?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-sourdough",
+      "question": "How do I bake sourdough bread?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-world-cup",
+      "question": "Who won the 2018 football World Cup?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-boiling-point",
+      "question": "What is the boiling point of water?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-iphone-reset",
+      "question": "How do I reset my iPhone?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-derivative",
+      "question": "What is the derivative of x squared?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-pride-prejudice",
+      "question": "Who wrote Pride and Prejudice?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "no-evidence-tokyo-population",
+      "question": "What is the population of Tokyo?",
+      "kind": "no_evidence"
+    },
+    {
+      "id": "diagnostic-new-york-height",
+      "question": "What is the maximum building height allowed in New York City?",
+      "kind": "diagnostic"
+    },
+    {
+      "id": "diagnostic-recipes",
+      "question": "Give me a recipe for chicken biryani.",
+      "kind": "diagnostic"
+    }
+  ]
+}

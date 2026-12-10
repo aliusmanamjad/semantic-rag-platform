@@ -119,7 +119,7 @@ class Settings(BaseSettings):
     hf_home: Path = Path("./.cache/huggingface")
 
     retrieval_top_k: int = Field(default=5, gt=0)
-    retrieval_min_score: float = Field(default=0.30, ge=0, le=1)
+    retrieval_min_score: float = Field(default=0.83, ge=0, le=1)
     hnsw_ef_search: int = Field(default=64, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
     chat_history_turns: int = Field(default=6, ge=0)
@@ -132,6 +132,9 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=800, gt=0)
     llm_timeout_sec: float = Field(default=60, gt=0)
     llm_max_attempts: int = Field(default=3, ge=1)
+    # Optional OpenAI-compatible reasoning_effort. "none" disables Qwen3 thinking,
+    # which Ollama's /v1 endpoint otherwise keeps enabled even for think=false.
+    llm_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
 
     rag_prompt_version: str = Field(default="v1", min_length=1)
     rag_followup_rewrite_enabled: bool = True
@@ -170,6 +173,14 @@ class Settings(BaseSettings):
     @classmethod
     def lower_app_env(cls, value: object) -> object:
         return value.lower() if isinstance(value, str) else value
+
+    @field_validator("llm_reasoning_effort", mode="before")
+    @classmethod
+    def normalize_reasoning_effort(cls, value: object) -> object:
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            return normalized or None
+        return value
 
     @field_validator("trusted_proxy_ips")
     @classmethod

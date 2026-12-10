@@ -1,6 +1,4 @@
-"use client";
-
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +16,7 @@ export function MessageBubble({ message }: { message: ChatMessageView }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const isAssistant = message.role === "assistant";
+  const Icon = isAssistant ? Sparkles : UserRound;
 
   const copy = async () => {
     try {
@@ -30,53 +29,71 @@ export function MessageBubble({ message }: { message: ChatMessageView }) {
   };
 
   return (
-    <article
-      className={cn(
-        "rounded-card border p-4",
-        isAssistant ? "bg-card" : "bg-muted/40",
-        message.status === "incomplete" && "border-warning",
-      )}
-      aria-label={`${isAssistant ? "Assistant" : "User"} message`}
-    >
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {isAssistant ? "Assistant" : "You"}
-        </span>
-        {message.evidenceLevel !== undefined && (
-          <Badge variant={message.evidenceLevel === "GROUNDED" ? "success" : "warning"}>
-            {evidenceLabels[message.evidenceLevel]}
-          </Badge>
+    <div className={cn("flex gap-3", !isAssistant && "flex-row-reverse")}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-1 flex size-8 shrink-0 items-center justify-center rounded-full",
+          isAssistant ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground",
         )}
-        {message.status === "streaming" && (
-          <span className="text-xs text-muted-foreground">Generating…</span>
+      >
+        <Icon className="size-4" />
+      </span>
+      <article
+        className={cn(
+          "min-w-0 rounded-card border p-4",
+          isAssistant
+            ? "flex-1 bg-card"
+            : "max-w-[85%] border-primary bg-primary text-primary-foreground",
+          message.status === "incomplete" && "border-warning",
         )}
-        {message.status === "incomplete" && (
-          <span className="text-xs text-muted-foreground">Incomplete answer</span>
-        )}
-      </div>
-      <p className="whitespace-pre-wrap text-sm">{message.content}</p>
-      <div className="mt-3">
-        <SourceChips sources={message.sources} />
-      </div>
-      {isAssistant && message.status === "complete" && message.content.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => void copy()}
-            aria-label={copied ? "Copied" : "Copy answer"}
+        aria-label={`${isAssistant ? "Assistant" : "User"} message`}
+      >
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "text-xs font-semibold uppercase tracking-wide",
+              isAssistant ? "text-muted-foreground" : "text-primary-foreground",
+            )}
           >
-            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-            {copied ? "Copied" : "Copy answer"}
-          </Button>
-          {copyError && (
-            <span role="alert" className="text-xs text-destructive">
-              Copy unavailable in this browser.
-            </span>
+            {isAssistant ? "Assistant" : "You"}
+          </span>
+          {message.evidenceLevel !== undefined && (
+            <Badge variant={message.evidenceLevel === "GROUNDED" ? "success" : "warning"}>
+              {evidenceLabels[message.evidenceLevel]}
+            </Badge>
+          )}
+          {message.status === "streaming" && (
+            <span className="text-xs text-muted-foreground">Generating…</span>
+          )}
+          {message.status === "incomplete" && (
+            <span className="text-xs text-muted-foreground">Incomplete answer</span>
           )}
         </div>
-      )}
-    </article>
+        <p className="whitespace-pre-wrap text-sm">{message.content}</p>
+        <div className="mt-3">
+          <SourceChips sources={message.sources} />
+        </div>
+        {isAssistant && message.status === "complete" && message.content.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void copy()}
+              aria-label={copied ? "Copied" : "Copy answer"}
+            >
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied ? "Copied" : "Copy answer"}
+            </Button>
+            {copyError && (
+              <span role="alert" className="text-xs text-destructive">
+                Copy unavailable in this browser.
+              </span>
+            )}
+          </div>
+        )}
+      </article>
+    </div>
   );
 }

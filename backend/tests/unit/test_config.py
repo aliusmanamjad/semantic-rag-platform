@@ -17,7 +17,7 @@ def make_settings(**overrides: object) -> Settings:
 
 
 def test_database_url_encodes_credentials() -> None:
-    settings = make_settings(postgres_user="rag user", postgres_host="127.0.0.1")
+    settings = make_settings(postgres_user="rag user", postgres_host="127.0.0.1", postgres_db="rag")
     assert settings.database_url == (
         "postgresql+psycopg://rag+user:p%40ss%2Fword@127.0.0.1:5432/rag"
     )

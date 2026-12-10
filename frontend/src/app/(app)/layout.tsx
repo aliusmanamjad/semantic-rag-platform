@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Topbar } from "@/components/layout/topbar";
-import { WorkspaceNav } from "@/components/layout/workspace-nav";
+import { WorkspaceMobileNav, WorkspaceNav } from "@/components/layout/workspace-nav";
 import { SessionStatus } from "@/features/auth/session-status";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -9,6 +9,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <AppShell
       topbar={
         <Topbar>
+          <WorkspaceMobileNav />
           <SessionStatus />
         </Topbar>
       }

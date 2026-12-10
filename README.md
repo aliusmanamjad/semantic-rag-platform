@@ -48,6 +48,8 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload   # http://127.0.0.1:8000/health
 ```
 
+**Test database safety (D-070).** The test suite truncates every table in the database selected by `POSTGRES_DB`, so it now fails closed unless that database name is explicitly test-only (`*_test` or `test_*`). Point it at a disposable database, for example `POSTGRES_DB=rag_test uv run --group dev pytest` (PowerShell: `$env:POSTGRES_DB='rag_test'; uv run --group dev pytest`). A stray full-suite run against the default `rag` database destroyed the X1 evidence rows on 2026-12-08; that incident is why the guard exists.
+
 `POSTGRES_PASSWORD` and `JWT_SECRET` are generated into the local `.env` (never committed). `LLM_MODEL` defaults to `qwen3:8b` via the OpenAI-compatible Ollama endpoint at `http://localhost:11434/v1`. If `localhost` resolves to an unreachable IPv6 address, use `127.0.0.1` in `.env`; `POSTGRES_CONNECT_TIMEOUT_SEC` bounds connection attempts either way. When the API is reached through the Next.js `/api` rewrite, set `TRUST_PROXY_HEADERS=true` and list the proxy's direct address in `TRUSTED_PROXY_IPS` (for example `127.0.0.1,::1`); forwarded headers from any other peer are ignored. Website-source ingestion remains a planned post-B7 extension (D-034, deferred again by D-052), not yet implemented.
 
 B2 implements the auth, knowledge-base, document, duplicate and admin paths from `docs/api/openapi.yaml` (19 paths). Registration creates only `user` accounts; no admin is bootstrapped automatically. Provision one explicitly with the local CLI (the password is prompted when `--password` is omitted):

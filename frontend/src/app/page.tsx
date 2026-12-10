@@ -38,7 +38,7 @@ export default function Home() {
           <SessionStatus />
         </Topbar>
       }
-      sidebar={<Sidebar items={items} activeHref="/" />}
+      sidebar={<Sidebar sections={[{ items }]} activeHref="/" />}
     >
       <PageHeader
         title="Semantic RAG Platform"
