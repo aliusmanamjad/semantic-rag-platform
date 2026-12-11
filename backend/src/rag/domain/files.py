@@ -7,6 +7,8 @@ import re
 import unicodedata
 from pathlib import Path
 
+from rag.domain.errors import ValidationError
+
 PDF_SIGNATURE = b"%PDF-"
 _UNSAFE = re.compile(r"[^\w.\-]+", re.UNICODE)
 _MAX_NAME_LENGTH = 200
@@ -36,3 +38,15 @@ def sha256_bytes(data: bytes) -> str:
 def content_path(digest: str, suffix: str = ".pdf") -> Path:
     """Return a content-addressed relative path from a hex digest."""
     return Path(digest[:2]) / f"{digest}{suffix}"
+
+
+def safe_suffix(suffix: str) -> str:
+    """Return a validated, lowercase file extension (never a path fragment)."""
+    if (
+        not suffix.startswith(".")
+        or len(suffix) > 12
+        or suffix[1:].lower() != suffix[1:]
+        or not suffix[1:].isalnum()
+    ):
+        raise ValidationError("The file extension is invalid.")
+    return suffix

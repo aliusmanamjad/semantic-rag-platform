@@ -1,5 +1,6 @@
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,17 @@ export function DocumentTable({
             <TableCell>
               <span className="font-medium">{item.title}</span>
               <span className="block text-xs text-muted-foreground">{item.filename}</span>
+              {item.source_url !== undefined && item.source_url !== null && (
+                <a
+                  href={item.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  Website source
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </a>
+              )}
               {item.archived_at !== undefined && item.archived_at !== null && (
                 <span className="block text-xs text-muted-foreground">
                   Archived {new Date(item.archived_at).toLocaleDateString()}

@@ -155,6 +155,36 @@ paths:
                 properties:
                   enqueued: { type: integer, minimum: 0 }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/web-captures:
+    get:
+      tags: [documents]
+      operationId: getWebCaptures
+      summary: Report the locally captured website corpus
+      responses:
+        "200":
+          description: Capture summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebCaptureSummary" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/web-ingest:
+    post:
+      tags: [documents]
+      operationId: ingestWebCaptures
+      summary: Register captured pages and files as documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebIngestRequest" }
+      responses:
+        "202":
+          description: Captures queued for processing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebIngestResult" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/documents/{doc_id}:
     parameters: [{ $ref: "#/components/parameters/DocId" }]
     get:
@@ -667,6 +697,7 @@ components:
         kb_id: { type: string, format: uuid }
         title: { type: string }
         filename: { type: string }
+        source_url: { type: [string, "null"] }
         status:
           type: string
           enum:
@@ -690,6 +721,36 @@ components:
         total: { type: integer, minimum: 0 }
         limit: { type: integer }
         offset: { type: integer }
+    WebCaptureDocument:
+      type: object
+      required: [filename, heading, status]
+      properties:
+        filename: { type: string }
+        heading: { type: string }
+        status: { type: integer }
+        bytes: { type: [integer, "null"] }
+    WebCaptureSummary:
+      type: object
+      required: [available, page_count, document_count, documents]
+      properties:
+        available: { type: boolean }
+        base: { type: [string, "null"] }
+        fetched_at: { type: [string, "null"], format: date-time }
+        page_count: { type: integer, minimum: 0 }
+        document_count: { type: integer, minimum: 0 }
+        documents: { type: array, items: { $ref: "#/components/schemas/WebCaptureDocument" } }
+    WebIngestRequest:
+      type: object
+      required: [kb_id]
+      properties:
+        kb_id: { type: string, format: uuid }
+    WebIngestResult:
+      type: object
+      required: [pages_queued, documents_queued, skipped]
+      properties:
+        pages_queued: { type: integer, minimum: 0 }
+        documents_queued: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0 }
     DocumentVersion:
       type: object
       required: [id, version_no, status, created_at]

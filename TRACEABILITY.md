@@ -99,11 +99,11 @@ Requirement → phase → status → code → tests. Update on every completed t
 | AC-23 | Proposed E7; no MCP/agent execution tests until OD-17 is approved | ☐ |
 | AC-24 | Proposed E8; no embed-widget origin/session tests until OD-18 is approved | ☐ |
 | AC-25 | Proposed E9; no cross-user transcript tests until OD-13 is approved | ☐ |
-| AC-26 | E1 passed its own archive/restore gate; E2–E9 remain unimplemented and no MVP or production-readiness claim is made | ◐ |
+| AC-26 | E1 passed its own archive/restore gate; the E5 public-web capture/ingest slice is delivered (D-072/D-073); the remaining E2–E9 items are unimplemented and no MVP or production-readiness claim is made | ◐ |
 
-| FR-WEB-01 | S | post-B6 | ☐ | planned `WebSource` Protocol (D-034); requested URLs recorded as `PLANNED_NOT_SCRAPED` in `docs/LOCAL_SOURCE_INVENTORY.md` (D-038) | Inventory review; no fetch performed |
-| FR-WEB-02 | S | post-B6 | ☐ | planned normalization adapter (D-034); capture/normalized paths reserved in local inventory | — |
-| FR-WEB-03 | S | post-B6 | ☐ | reuse dedupe/chunk/embed/index | — |
+| FR-WEB-01 | S | post-B6 | ☑ | Permanent browser-free crawler `app.services.web_corpus.WebCorpusCrawler` (httpx, same-host BFS, robots.txt, Inertia props) with CLI `crawl-website`, immutable HTML/normalized captures and a SHA-256 `manifest.json` under `<data>/websites/` (D-072) | `tests/unit/test_web_corpus.py` (8 tests incl. MockTransport crawl); live CLI capture of `https://lda.gop.pk` |
+| FR-WEB-02 | S | post-B6 | ☑ | Captured text is an ordinary native-text original extracted by `rag.extraction.TextExtractor`; `CompositeExtractor` routes `.pdf` vs `.txt` (D-073) | `tests/unit/test_text_extractor.py`; `test_web_ingest_registers_pages_and_files_and_is_idempotent` |
+| FR-WEB-03 | S | post-B6 | ☑ | Web pages and downloads become separate documents/versions queued through VALIDATE→…→INDEX via admin `POST /api/v1/documents/web-ingest`; SHA-256 dedupe per KB; `source_url` provenance (migration `c3d4e5f6a7b8`, D-073) | `test_web_ingest_registers_pages_and_files_and_is_idempotent` (authz 401/403, 409 without capture, counts, idempotent replay); `test_web_captures_requires_admin_and_reports_manifest` |
 
 ## Proposed expansion requirements (documents only; D-055)
 
@@ -114,8 +114,8 @@ Requirement → phase → status → code → tests. Update on every completed t
 | FR-ADM-06 | F | E3 | ☐ | Proposed global processing monitor; no code authorized | AC-19 planned |
 | FR-ADM-07 | F | E3 | ☐ | Proposed KB content explorer; no code authorized | AC-19 planned |
 | FR-ADM-08 | F | E4 | ☐ | Proposed operations metrics; no event model authorized | AC-20 planned |
-| FR-SRC-01 | F | E5 | ☐ | Proposed website/DB source registry; no code authorized | AC-21 planned |
-| FR-SRC-02 | F | E5 | ☐ | Proposed admin-triggered fetch/extract; no fetcher authorized | AC-21 planned |
+| FR-SRC-01 | F | E5 | ◐ | Public LDA website capture exists via the FR-WEB-01 crawler and manifest (D-072); a multi-source registry/scheduling surface is still not authorized | AC-21 planned; crawler tests and live capture cover the delivered slice |
+| FR-SRC-02 | F | E5 | ◐ | Admin-triggered web-document ingestion exists (`POST /documents/web-ingest`, D-073); scheduled/admin-triggered crawl/fetch and refresh remain not authorized | `test_web_ingest_registers_pages_and_files_and_is_idempotent`; AC-21 refresh cases planned |
 | FR-SRC-03 | F | E5 | ☐ | Proposed read-only external DB connector; no code authorized | AC-21 planned |
 | FR-MDL-01 | F | E6 | ☐ | Proposed task-specific LLM routing; current single adapter unchanged | AC-22, AC-23 planned |
 | FR-CFG-01 | F | E6 | ☐ | Proposed embedding model/mode control; no code authorized | AC-22 planned |
@@ -133,7 +133,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 | E2 | ☐ | User create/delete, grants/revokes and audit | OD-12 + approved authz contract |
 | E3 | ☐ | Global processing monitor and KB explorer | Approved read paths; SQL-scoped access |
 | E4 | ☐ | Operations metrics dashboard | OD-19 + persisted event contract |
-| E5 | ☐ | Website and external DB sources | OD-14/OD-15 + D-034 protocol work |
+| E5 | ◐ | Website and external DB sources: public LDA crawler + web-document ingestion delivered (D-072/D-073); registry/scheduling/external DB source remain | OD-14/OD-15 for the remaining registry, refresh and DB-source surface |
 | E6 | ☐ | Model routing, embedding/chunk/retrieval controls | OD-16/OD-20 + eval gate |
 | E7 | ☐ | MCP and agent schemes | OD-17 + dependency/security DECISIONS |
 | E8 | ☐ | Embeddable public widget | OD-18 + public-session contract |
@@ -174,3 +174,18 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 | D-052 | ☑ | Mock-off authenticated/public live chat against the real FastAPI app with deterministic fixture KB/document/chunk and scripted embedding/LLM ports; origin guard uses per-app settings (D-053) | `LIVE_CHAT_E2E=1 NEXT_PUBLIC_API_MOCKING=false NEXT_PUBLIC_PUBLIC_CHAT_ENABLED=true corepack pnpm test:e2e --grep "live chat"` — 3/3 pass: authenticated stream/citations/follow-up/reload persistence, real SSE error and incomplete answer, public citation and second-session isolation |
 | D-036 | ☑ | Rate-limited `/auth/refresh` with row-locked same-family rotation, reuse detection and family revocation; browser retries 401 once for JSON and SSE without reading httpOnly cookies | API `test_refresh_*` cases in `test_auth.py`; Vitest `client.test.ts` (retry, failed refresh, credential endpoints) and `stream.test.ts` (unauthorized stream retry); Playwright mock expiry recovery |
 | D-067 | ☑ | `TRUSTED_PROXY_IPS` allow-list gates `X-Forwarded-*`; origin compares scheme+authority; cookie-auth unsafe requests without `Origin` are rejected; limiter identity uses the peer unless trusted; startup warning when trust is enabled without an allow-list | `test_proxy.py` (peer/host/scheme/limiter/origin unit cases), `test_live_chat_origin.py` (trusted, unlisted peer, default-off, scheme mismatch), `test_cookie_authenticated_request_without_origin_is_rejected`, `test_config.py` allow-list parsing |
+
+## LDA Chatbot AI Horizon adaptation audit
+
+| ID | Status | Existing implementation | Planned change / verification |
+|---|---|---|---|
+| LDA-ARCH-01 | KEEP | Modular FastAPI/RAG/Next.js architecture | Preserve; no greenfield rewrite |
+| LDA-PUBLIC-01 | TWEAK / EXTEND | `/public/chat`, public sessions, public-KB SQL filtering | Controlled LDA public shell and public KB deployment |
+| LDA-REVIEW-01 | ADD | Existing admin duplicate/document/audit pages | Separate reviewer role and least-privilege operations portal |
+| LDA-ADMIN-01 | KEEP / EXTEND | Admin dashboard, KB, document, duplicate, audit, API-key UI/API | Preserve and add only approved CRUD/filter capabilities |
+| LDA-DOC-01 | KEEP / EXTEND | Upload, archive/restore, web ingest, duplicate review, processing detail | Add only explicitly approved purge/replace/user lifecycle scope |
+| LDA-CHAT-01 | ADD | Own-conversation chat with citations and persistence | Add transcript review, chat filtration, FAQ capture/approval |
+| LDA-LLM-01 | ADD | Single config-driven OpenAI-compatible provider | Add registry, task routing, secured credential lifecycle and health |
+| LDA-AGENT-01 | OUT OF SCOPE initially | No agent/MCP runtime | Defer until approved agent/operations gates |
+| LDA-WIDGET-01 | ADD | Public chat API/session exists | Add embed route/script, CSP/origin policy and public KB allow-list |
+| LDA-BRAND-01 | KEEP / TWEAK | Premium design system and existing LDA branding | Controlled token/asset changes only |

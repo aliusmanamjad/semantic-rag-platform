@@ -15,6 +15,7 @@ from app.services.web_corpus import (
     clean_text,
     inertia_document_names,
     inertia_text,
+    load_manifest,
     page_headings,
     page_title,
     slug_for,
@@ -120,3 +121,17 @@ def test_crawler_captures_pages_and_documents(tmp_path: Path) -> None:
     assert json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))["base"] == (
         "https://example.test"
     )
+
+
+def test_load_manifest_tolerates_bom_and_ignores_corrupt_files(tmp_path: Path) -> None:
+    (tmp_path / "manifest.json").write_text(
+        '{"base": "https://lda.gop.pk", "pages": [], "documents": []}',
+        encoding="utf-8-sig",
+    )
+    manifest = load_manifest(tmp_path)
+    assert manifest is not None
+    assert manifest["base"] == "https://lda.gop.pk"
+
+    (tmp_path / "manifest.json").write_bytes(b"\xff\xfe\x00not json")
+    assert load_manifest(tmp_path) is None
+    assert load_manifest(tmp_path / "missing") is None

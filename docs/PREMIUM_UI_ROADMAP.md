@@ -11,6 +11,7 @@ This records the owner's 2026-12-09 UI request and keeps it inside the existing 
 | U1 | Premium auth shell + sign-in page (responsive two-panel design, theme toggle, skip link, flat premium form). | `DEVELOPMENT_LOG.md` (2026-12-09); axe 0 violations at 1440 px and 390 px; 0 px horizontal overflow. |
 | U2 | Admin dashboard + navigation shell: grouped sidebar (Workspace / Library / Administration), mobile menu drawer, premium stats with pipeline coverage and needs-attention cards, quick actions. | `DEVELOPMENT_LOG.md` (2026-12-10); axe 0 violations at 1440 px and 390 px; 0 px overflow; 10 nav links in both the sidebar and the mobile menu. |
 | U3 | Chat workspace + conversation management: avatar message bubbles, user/assistant alignment, mobile conversation drawer, height-aware desktop workspace with pinned composer. | `DEVELOPMENT_LOG.md` (2026-12-10); axe 0 violations at 1440 px and 390 px; 0 px overflow; drawer opens/closes; composer visible. |
+| U4 (partial) | Documents section: website-corpus card (capture summary, file list, knowledge-base picker, "Add corpus to library") and website-source links in the documents table. | `DEVELOPMENT_LOG.md` (2026-12-10); Vitest `web-capture-card.test.tsx`; `eslint`/`tsc`/`prettier`/`next build` clean. |
 
 ## Proposed (in order)
 
@@ -21,7 +22,7 @@ This records the owner's 2026-12-09 UI request and keeps it inside the existing 
 | U6 | Chunking & embedding inspector | Read-only chunk browser per version, embedding model/dimension/count health, re-embed action; needs backend read endpoints and an admin route. | New backend endpoints + DECISIONS entry. |
 | U7 | LLM management | Provider/model settings, reasoning effort, health/ready probe, timeouts; secrets are never returned (write-only). | New backend settings API + DECISIONS entry; restart or hot-reload policy. |
 | U8 | Agent management | Agent definitions, prompts, tools and runs; this is the separate `FR-AGT` track. | Design decision first (agent scheme, MCP). |
-| U9 | Embeddable chat for lda.gov.pk | Public/embed chat widget plus website-source ingestion for `https://www.lda.gov.pk`; CORS/allow-list, rate limits and a public API contract. | D-034 website source package, public chat hardening, security review. |
+| U9 | Embeddable chat for lda.gov.pk | Public/embed chat widget; CORS/allow-list, rate limits and a public API contract. Website corpus ingestion already exists (D-072/D-073). | Public chat hardening, security review. |
 
 ## Rules
 

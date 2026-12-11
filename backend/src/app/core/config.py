@@ -46,6 +46,9 @@ class Settings(BaseSettings):
 
     app_env: Literal["development", "production"] = "development"
     log_level: LogLevel = "INFO"
+    # `celery` runs steps on the worker queue; `inline` drains them on one
+    # background thread inside the API (single-node / local runs).
+    processing_mode: Literal["celery", "inline"] = "celery"
 
     postgres_host: str = "localhost"
     postgres_port: int = Field(default=5432, ge=1, le=65535)

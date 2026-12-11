@@ -36,5 +36,8 @@ export type StreamErrorEvent = ApiSchemas["StreamErrorEvent"];
 export type ApiClient = ApiSchemas["ApiClient"];
 export type ApiClientWithKey = ApiSchemas["ApiClientWithKey"];
 export type ApiClientWrite = ApiSchemas["ApiClientWrite"];
+export type WebCaptureDocument = ApiSchemas["WebCaptureDocument"];
+export type WebCaptureSummary = ApiSchemas["WebCaptureSummary"];
+export type WebIngestResult = ApiSchemas["WebIngestResult"];
 
 export type OperationId = keyof operations;

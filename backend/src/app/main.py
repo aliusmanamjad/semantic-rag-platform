@@ -17,6 +17,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import bind_request_id, configure_logging, reset_request_id
 from app.db.session import create_db_engine, create_session_factory
 from app.services.embedding_provider import create_embedding_provider
+from app.services.inline_processing import InlineProcessingQueue, StepRunner
 from app.services.llm_provider import create_llm_provider
 from app.services.public_chat import PublicChatStore
 from app.workers.queue import CeleryProcessingQueue
@@ -48,7 +49,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.settings = resolved
-    app.state.processing_queue = processing_queue or CeleryProcessingQueue(resolved)
+    app.state.processing_queue = processing_queue or _default_queue(resolved)
     app.state.embedding_provider = embedding_provider or create_embedding_provider(resolved)
     app.state.llm_provider = llm_provider
     app.state.public_chat_store = PublicChatStore(resolved.chat_history_turns)
@@ -111,9 +112,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        queue = app.state.processing_queue
+        if isinstance(queue, InlineProcessingQueue):
+            queue.shutdown()
         http_client.close()
         redis_client.close()
         engine.dispose()
+
+
+def _default_queue(settings: Settings) -> ProcessingQueue:
+    """Choose the queue implementation from PROCESSING_MODE."""
+    if settings.processing_mode != "inline":
+        return CeleryProcessingQueue(settings)
+    holder: dict[str, InlineProcessingQueue] = {}
+
+    def build_service() -> StepRunner:
+        from app.workers.providers import create_processing_service
+
+        return create_processing_service(settings, queue=holder["queue"])
+
+    inline = InlineProcessingQueue(build_service)
+    holder["queue"] = inline
+    return inline
 
 
 app = create_app()

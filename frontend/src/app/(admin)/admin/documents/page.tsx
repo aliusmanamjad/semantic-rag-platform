@@ -9,7 +9,7 @@ export default function DocumentsPage() {
     <>
       <PageHeader
         title="Documents"
-        description="Upload PDFs and track each version through processing. Status comes from the API."
+        description="Upload PDFs, or pull the captured LDA website corpus, and track every version through automatic processing. Status comes from the API."
       />
       <DocumentManager />
     </>

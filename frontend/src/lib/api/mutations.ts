@@ -22,6 +22,7 @@ import type {
   RagStreamEvent,
   User,
   UserPatch,
+  WebIngestResult,
 } from "./types";
 
 export function createConversation(title?: string): Promise<Conversation> {
@@ -115,6 +116,13 @@ export function uploadDocument(file: File, kbId: string): Promise<Document> {
 
 export function scanInbox(): Promise<{ enqueued: number }> {
   return apiFetch("/api/v1/documents/inbox-scan", { method: "POST" });
+}
+
+export function ingestWebCaptures(kbId: string): Promise<WebIngestResult> {
+  return apiFetch("/api/v1/documents/web-ingest", {
+    method: "POST",
+    body: { kb_id: kbId },
+  });
 }
 
 function documentAction(

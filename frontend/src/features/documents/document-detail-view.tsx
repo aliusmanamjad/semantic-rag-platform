@@ -1,5 +1,6 @@
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/states";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,20 @@ export function DocumentDetailView({ documentId }: { documentId: string }) {
               label="Active version"
               value={document.active_version_id ?? "Not assigned"}
             />
+            {document.source_url !== undefined && document.source_url !== null && (
+              <div className="flex flex-wrap justify-between gap-2 border-b py-2">
+                <span className="text-sm text-muted-foreground">Website source</span>
+                <a
+                  href={document.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex max-w-full items-center gap-1 break-all text-sm font-medium text-primary hover:underline"
+                >
+                  {document.source_url}
+                  <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+            )}
             {document.archived_at !== undefined && document.archived_at !== null && (
               <>
                 <SummaryRow

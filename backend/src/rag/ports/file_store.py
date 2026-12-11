@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import BinaryIO, Protocol
 
 from rag.domain.errors import ValidationError
-from rag.domain.files import PDF_SIGNATURE, content_path
+from rag.domain.files import PDF_SIGNATURE, content_path, safe_suffix
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,14 @@ class StoredFile:
 class FileStore(Protocol):
     """Store original bytes immutably under a content-addressed path."""
 
-    def save_stream(self, stream: BinaryIO, *, max_bytes: int, chunk_bytes: int) -> StoredFile:
+    def save_stream(
+        self,
+        stream: BinaryIO,
+        *,
+        max_bytes: int,
+        chunk_bytes: int,
+        suffix: str = ".pdf",
+    ) -> StoredFile:
         """Stream to temporary storage, hash all bytes, then atomically publish."""
         ...
 
@@ -39,7 +46,15 @@ class LocalFileStore:
         self._root = root
         self._staging = staging_dir
 
-    def save_stream(self, stream: BinaryIO, *, max_bytes: int, chunk_bytes: int) -> StoredFile:
+    def save_stream(
+        self,
+        stream: BinaryIO,
+        *,
+        max_bytes: int,
+        chunk_bytes: int,
+        suffix: str = ".pdf",
+    ) -> StoredFile:
+        extension = safe_suffix(suffix)
         self._staging.mkdir(parents=True, exist_ok=True)
         temporary = self._staging / f"{uuid.uuid4()}.part"
         digest = hashlib.sha256()
@@ -60,7 +75,7 @@ class LocalFileStore:
             raise
 
         value = digest.hexdigest()
-        relative = content_path(value)
+        relative = content_path(value, extension)
         final = self._root / relative
         final.parent.mkdir(parents=True, exist_ok=True)
         present = final.exists()

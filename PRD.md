@@ -216,17 +216,17 @@ FR-AUTH-07, FR-RAG-11, per-user KB grants (OD-03), object storage, SSO, webhooks
 
 **E1 implementation note (2026-11-29):** FR-ADM-04's removal lifecycle now means reversible archive/restore under OD-11/D-065. The admin contract, migration, generated frontend types, SQL retrieval/list/stats guards, audit events and UI actions are implemented. Originals, versions, status and `active_version_id` are unchanged by archive/restore; E1 does not authorize full document CRUD or any other package.
 
-### Website sources (planned extension, post-B6 — D-034)
+### Website sources (public-web slice delivered — D-072/D-073; generic registry D-034)
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-WEB-01 | Fetch an allow-listed public/internal web page through a swappable `WebSource` Protocol; store source URL and fetch timestamp; never execute scripts | S |
 | FR-WEB-02 | Extract readable text with headings/paragraph boundaries into the same normalized representation as PDF pages, preserving page/section provenance | S |
 | FR-WEB-03 | Feed website text through the existing dedupe → chunk → embed → index pipeline; apply KB access controls identically to PDF-derived chunks | S |
 
-Requested example sources: `http://172.16.130.200:91/dashboard` (internal) and `https://lda.gop.pk/` (public). No website fetching is implemented in B1–B6; an allow-list, robots/permission policy, crawl depth and refresh schedule must be agreed before this work starts.
+**2026-12-10 audit update:** permanent browser-free crawling and web-document ingestion are implemented for public LDA content under D-072/D-073. The public LDA knowledge base and embeddable widget remain unimplemented. Capture is not evidence of a production-quality corpus until each source is reconciled and answer-evaluated.
 
 ## 21. Out of scope
-Kubernetes/microservices, separate vector DB, multi-tenant orgs, billing, mobile apps, non-PDF formats, model fine-tuning, voice.
+Kubernetes/microservices, separate vector DB, multi-tenant orgs, billing, mobile apps, model fine-tuning, voice. Text and web-derived documents are now implemented for ingestion; external database sources, agents and the public widget remain outside MVP scope.
 
 ## 22. Open decisions
 | ID | Question | Blocks |

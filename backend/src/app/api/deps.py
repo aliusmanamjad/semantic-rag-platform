@@ -31,6 +31,7 @@ from app.services.ops import ReadinessService
 from app.services.public_chat import PublicChatStore
 from app.services.public_sessions import PublicSessionService
 from app.services.retrieval import RetrievalService
+from app.services.web_ingest import WebCorpusIngestor
 from rag.domain.errors import ForbiddenError, UnauthorizedError
 from rag.ports import EmbeddingProvider, FileStore, LlmProvider, LocalFileStore, ProcessingQueue
 from rag.services import create_answer_service
@@ -194,6 +195,15 @@ def document_service_dependency(
     queue: Annotated[ProcessingQueue, Depends(processing_queue_dependency)],
 ) -> DocumentLifecycleService:
     return DocumentLifecycleService(request.app.state.settings, session, file_store, queue)
+
+
+def web_ingest_service_dependency(
+    request: Request,
+    session: SessionDep,
+    file_store: Annotated[FileStore, Depends(file_store_dependency)],
+    queue: Annotated[ProcessingQueue, Depends(processing_queue_dependency)],
+) -> WebCorpusIngestor:
+    return WebCorpusIngestor(request.app.state.settings, session, file_store, queue)
 
 
 def duplicate_service_dependency(request: Request, session: SessionDep) -> DuplicateService:

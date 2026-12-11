@@ -329,3 +329,76 @@ def test_web_captures_requires_admin_and_reports_manifest(
     assert body["page_count"] == 1
     assert body["document_count"] == 1
     assert body["documents"][0]["filename"] == "NOC.pdf"
+
+
+def test_web_ingest_registers_pages_and_files_and_is_idempotent(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    regular_user: User,
+    sign_in,
+    test_settings,
+    processing_queue,
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "LDA Website")
+    body = {"kb_id": str(kb_id)}
+    assert client.post("/api/v1/documents/web-ingest", json=body).status_code == 401
+    sign_in(regular_user.email)
+    assert client.post("/api/v1/documents/web-ingest", json=body).status_code == 403
+    sign_in(admin_user.email)
+    missing = client.post("/api/v1/documents/web-ingest", json=body)
+    assert missing.status_code == 409
+
+    websites = test_settings.documents_dir.parent / "websites"
+    (websites / "normalized").mkdir(parents=True)
+    (websites / "downloads" / "files").mkdir(parents=True)
+    (websites / "normalized" / "home.txt").write_text(
+        "The Lahore Development Authority publishes its public notices here.",
+        encoding="utf-8",
+    )
+    (websites / "downloads" / "files" / "NOC.pdf").write_bytes(PDF_BYTES)
+    (websites / "manifest.json").write_text(
+        json.dumps(
+            {
+                "base": "https://lda.gop.pk",
+                "fetched_at": "2026-12-10T00:00:00+00:00",
+                "pages": [
+                    {
+                        "url": "https://lda.gop.pk/",
+                        "slug": "home",
+                        "title": "Home",
+                        "text": "normalized/home.txt",
+                    }
+                ],
+                "documents": [
+                    {
+                        "filename": "NOC.pdf",
+                        "heading": "One Window Application Forms",
+                        "url": "https://lda.gop.pk/downloads/owc-form/NOC.pdf",
+                        "status": 200,
+                        "path": "downloads/files/NOC.pdf",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    response = client.post("/api/v1/documents/web-ingest", json=body)
+    assert response.status_code == 202
+    assert response.json() == {"pages_queued": 1, "documents_queued": 1, "skipped": 0}
+    assert [step for _version, step in processing_queue.calls] == ["VALIDATE", "VALIDATE"]
+
+    listing = client.get("/api/v1/documents").json()
+    assert listing["total"] == 2
+    by_name = {item["filename"]: item for item in listing["items"]}
+    assert by_name["home.txt"]["source_url"] == "https://lda.gop.pk/"
+    assert by_name["home.txt"]["title"] == "Home (lda.gop.pk)"
+    assert by_name["NOC.pdf"]["source_url"].endswith("/NOC.pdf")
+    assert by_name["NOC.pdf"]["status"] == "DISCOVERED"
+
+    again = client.post("/api/v1/documents/web-ingest", json=body)
+    assert again.status_code == 202
+    assert again.json() == {"pages_queued": 0, "documents_queued": 0, "skipped": 2}
+    assert len(processing_queue.calls) == 2
+    assert client.get("/api/v1/documents").json()["total"] == 2

@@ -11,6 +11,7 @@ import { DocumentTable } from "./document-table";
 import { documentStatusLabel } from "./status";
 import { UploadDialog } from "./upload-dialog";
 import { useDocuments, type DocumentFilters } from "./use-documents";
+import { WebCaptureCard } from "./web-capture-card";
 
 const PAGE_SIZE = 20;
 
@@ -100,6 +101,7 @@ export function DocumentManager() {
           Upload PDF
         </Button>
       </div>
+      <WebCaptureCard knowledgeBases={knowledgeBases.items} />
       <Card className="p-4">
         <DocumentFiltersBar
           knowledgeBases={knowledgeBases.items}

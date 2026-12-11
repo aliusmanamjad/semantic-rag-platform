@@ -32,6 +32,18 @@ These rules outrank delivery speed. A slice is not "done" if any of them fail.
 
 Work proceeds one gate at a time and stops for owner approval at each phase gate.
 
+**Active adaptation sequence (owner-approved 2026-12-11; `SPRINTS.md` is authoritative):**
+
+```
+Sprint 0 (baseline/safety) → Sprint 1 (roles/portal) → Sprint 2 (public LDA portal)
+  → Sprint 3 (document ops) → Sprint 4 (user management) → Sprint 5 (chat ops/FAQs)
+  → Sprint 6 (LLM management) → Sprint 7 (widget/deployment)
+```
+
+The X-numbered packages below remain the requirement containers; `SPRINTS.md` sequences their delivery for the LDA adaptation. Do not renumber either track.
+
+**Historical sequence (X1 completed, later X packages now delivered through the sprints above):**
+
 ```
 F6 (admin management UI)  →  Stage A (audit rerun)  →  Stage C (this plan)
    →  X1 (first LLM envelope: document → LLM → chat vertical slice)
@@ -56,6 +68,8 @@ F6 (admin management UI)  →  Stage A (audit rerun)  →  Stage C (this plan)
 - S0/F6 changes are committed and pushed on `s0/baseline` (`ac4bd17`, docs `1676d3f`). S1/F7 and D-067 are committed locally; D-068, the X1 rerun and the D-070/D-071 changes are uncommitted. X1 awaits owner approval.
 
 ## 5. Approved package sequence after X1
+
+For the LDA adaptation, `SPRINTS.md` supplies the active delivery order; this table is retained as the X-package requirement map and must not be renumbered.
 
 Each package is its own branch, its own gate, and its own evidence bundle. Preserve CR-001 numbering (X2–X10) — do not renumber. Preserve the `FR-AGT` (MCP/agent scheme) track and keep it separate from `FR-AGN` (a different concern).
 
@@ -109,3 +123,17 @@ A slice may be marked complete only when all of the following are true and recor
 - Never skip or weaken a failing test to proceed.
 - Do not commit or push unless explicitly asked.
 - When in doubt about scope, write the question into the slice's gate note rather than expanding scope silently.
+
+## 10. LDA Chatbot AI Horizon audit state
+
+The existing implementation is to be adapted, not rebuilt.
+
+- Audit baseline: `BASELINE_INVENTORY.md`
+- Proposed changes: `CHANGE_REGISTER.md`
+- UI inventory: `UI_CATALOG.md`
+- Sprint sequence: `SPRINTS.md`
+- Regression protection: `REGRESSION_MATRIX.md`
+- Public portal and internal/reviewer experiences: owner direction is to reuse the existing Next.js application and preserve the existing premium shell/LDA branding.
+- Reviewer experience: owner direction is to introduce a separate reviewer role and portal/workflow.
+
+**Status 2026-12-11:** the owner approved starting development per `SPRINTS.md`. Sprint 0 (baseline and safety) was executed: the existing worktree was verified and committed, migrations were replayed on `rag_test`, and backend/frontend suites were re-run. Sprint 0 does not authorize feature code. Sprint 1 (reviewer role and portal separation) waits at the gate for approval of the role scope and authz matrix; D-069 remains proposed and unimplemented.

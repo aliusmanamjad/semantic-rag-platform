@@ -15,6 +15,7 @@ class DocumentRead(BaseModel):
     kb_id: uuid.UUID
     title: str
     filename: str
+    source_url: str | None = None
     status: DocumentStatus
     sha256: str | None = None
     page_count: int | None = None
@@ -48,6 +49,16 @@ class WebCaptureSummary(BaseModel):
     page_count: int = Field(default=0, ge=0)
     document_count: int = Field(default=0, ge=0)
     documents: list[WebCaptureDocument] = Field(default_factory=list)
+
+
+class WebIngestRequest(BaseModel):
+    kb_id: uuid.UUID
+
+
+class WebIngestResult(BaseModel):
+    pages_queued: int = Field(ge=0)
+    documents_queued: int = Field(ge=0)
+    skipped: int = Field(ge=0)
 
 
 class DocumentVersionRead(BaseModel):

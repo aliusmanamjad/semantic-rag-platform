@@ -12,7 +12,7 @@ PDF knowledge bases → OCR/extraction → dedupe → chunk → embed (pgvector)
 | DECISIONS.md | Decision log (ADR-lite) |
 | TRACEABILITY.md | Requirement → code → test status |
 | DEVELOPMENT_LOG.md | What was done, tests, next task |
-| docs/LOCAL_SOURCE_INVENTORY.md | Local memory of PDF originals and planned website captures |
+| docs/LOCAL_SOURCE_INVENTORY.md | Local memory of PDF originals and captured website sources |
 
 ## Prerequisites
 Docker + Compose v2, Python 3.12 + [uv](https://docs.astral.sh/uv/), Node LTS + pnpm, VS Code (recommended extensions are prompted).
@@ -32,6 +32,7 @@ The current Compose stack provides only PostgreSQL with pgvector, Redis, and opt
 ## Layout
 `backend/src/rag` engine (framework-free) · `backend/src/app` FastAPI + workers · `frontend` Next.js · `data/` runtime files (git-ignored) · `docs/` api + ops.
 Drop PDFs in `data/documents/inbox/` (copy as `*.part`, rename when complete), then trigger a scan from the admin dashboard.
+Capture the LDA website and its downloads with `uv run python -m app.cli crawl-website --url https://lda.gop.pk`, then use **Add corpus to library** in the documents section (admin `POST /api/v1/documents/web-ingest`). Each captured page and file becomes a separate document and runs the normal pipeline; `PROCESSING_MODE=inline` drains steps inside the API for single-node runs instead of requiring a Celery worker (D-072/D-073).
 
 ## Backend development (B1+)
 Dependencies are installed **project-locally** with uv (Python 3.12). No global Python packages are required:
@@ -50,7 +51,7 @@ uv run uvicorn app.main:app --reload   # http://127.0.0.1:8000/health
 
 **Test database safety (D-070).** The test suite truncates every table in the database selected by `POSTGRES_DB`, so it now fails closed unless that database name is explicitly test-only (`*_test` or `test_*`). Point it at a disposable database, for example `POSTGRES_DB=rag_test uv run --group dev pytest` (PowerShell: `$env:POSTGRES_DB='rag_test'; uv run --group dev pytest`). A stray full-suite run against the default `rag` database destroyed the X1 evidence rows on 2026-12-08; that incident is why the guard exists.
 
-`POSTGRES_PASSWORD` and `JWT_SECRET` are generated into the local `.env` (never committed). `LLM_MODEL` defaults to `qwen3:8b` via the OpenAI-compatible Ollama endpoint at `http://localhost:11434/v1`. If `localhost` resolves to an unreachable IPv6 address, use `127.0.0.1` in `.env`; `POSTGRES_CONNECT_TIMEOUT_SEC` bounds connection attempts either way. When the API is reached through the Next.js `/api` rewrite, set `TRUST_PROXY_HEADERS=true` and list the proxy's direct address in `TRUSTED_PROXY_IPS` (for example `127.0.0.1,::1`); forwarded headers from any other peer are ignored. Website-source ingestion remains a planned post-B7 extension (D-034, deferred again by D-052), not yet implemented.
+`POSTGRES_PASSWORD` and `JWT_SECRET` are generated into the local `.env` (never committed). `LLM_MODEL` defaults to `qwen3:8b` via the OpenAI-compatible Ollama endpoint at `http://localhost:11434/v1`. If `localhost` resolves to an unreachable IPv6 address, use `127.0.0.1` in `.env`; `POSTGRES_CONNECT_TIMEOUT_SEC` bounds connection attempts either way. When the API is reached through the Next.js `/api` rewrite, set `TRUST_PROXY_HEADERS=true` and list the proxy's direct address in `TRUSTED_PROXY_IPS` (for example `127.0.0.1,::1`); forwarded headers from any other peer are ignored. Website sources are implemented by the permanent crawler and the web-ingest endpoint (D-072/D-073).
 
 B2 implements the auth, knowledge-base, document, duplicate and admin paths from `docs/api/openapi.yaml` (19 paths). Registration creates only `user` accounts; no admin is bootstrapped automatically. Provision one explicitly with the local CLI (the password is prompted when `--password` is omitted):
 
@@ -97,7 +98,9 @@ UI types come from `docs/api/openapi.yaml` (provisional contract, D-020). After 
 ## Status
 See DEVELOPMENT_LOG.md. Work proceeds phase by phase with approval gates. The frontend-first plan is in `docs/FRONTEND_FIRST_PLAN.md`: F0–F7 are complete. Backend packages B0–B7 are implemented; B7 (grounded answers, SSE chat, persistence, public sessions and API keys) was accepted on 2026-11-29.
 
-D-052 live-chat end-to-end verification, D-036 refresh rotation/reuse detection and D-067 trusted-proxy hardening are complete: mock-off Playwright verified authenticated and public SSE tokens/sources/errors, citations, conversation persistence and public-session isolation against the real FastAPI app using deterministic fixtures (3/3), the browser rotates httpOnly refresh cookies once on 401 for JSON and SSE, and `X-Forwarded-*` headers are honoured only from allow-listed proxy peers. These close their gates; they are not MVP acceptance. The next planned slice is X1 (`docs/X1_SLICE_PLAN.md`, proposed) and requires approval. The project is **not yet MVP-complete**: no real PDF has been ingested, website ingestion (D-034), dedicated queues, PyMuPDF licensing (D-018/OD-10), real-model calibration (OD-01/OD-02/OD-08), retention/performance decisions and the X2–X10 packages remain open. No real-document quality claim is made.
+The repository is currently in the **LDA Chatbot AI Horizon audit and planning stage**. The actual baseline is inventoried in `BASELINE_INVENTORY.md`; proposed changes are in `CHANGE_REGISTER.md`, `SPRINTS.md`, `UI_CATALOG.md`, and `REGRESSION_MATRIX.md`. No implementation work is authorized until the owner approves the change plan.
+
+D-052 live-chat end-to-end verification, D-036 refresh rotation/reuse detection and D-067 trusted-proxy hardening are complete: mock-off Playwright verified authenticated and public SSE tokens/sources/errors, citations, conversation persistence and public-session isolation against the real FastAPI app using deterministic fixtures (3/3), the browser rotates httpOnly refresh cookies once on 401 for JSON and SSE, and `X-Forwarded-*` headers are honoured only from allow-listed proxy peers. X1 was re-run on the real stack on 2026-12-08: a real PDF reached `INDEXED` with 394 chunks and 394 embeddings and all seven X1 acceptance criteria passed, with the evidence recorded in DEVELOPMENT_LOG.md (gate approval is still pending). Website ingestion is implemented (D-072/D-073): the crawler captures the LDA site, and captured pages/files are ingested as separate documents that run the normal pipeline. D-068 (reasoning effort), D-070 (fail-closed test database) and D-071 (retrieval threshold 0.83) are recorded. The project is **not yet MVP-complete**: D-069/D-070 ratification, PyMuPDF licensing (D-018/OD-10), remaining answer-quality calibration (OD-01/OD-02/OD-08), retention/performance decisions and the X2–X10 packages remain open. No production-scale quality claim is made.
 
 ## Repository
 `lda-AI` is a private repository for AI-based services supporting LDA's internal application. This project is one component of that repository.

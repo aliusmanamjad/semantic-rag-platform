@@ -9,6 +9,7 @@ export const queryKeys = {
   knowledgeBase: (kbId: string) => ["knowledge-bases", kbId] as const,
   documentsRoot: ["documents"] as const,
   documents: (filters: QueryFilters = {}) => ["documents", filters] as const,
+  webCaptures: ["documents", "web-captures"] as const,
   document: (documentId: string) => ["documents", documentId] as const,
   documentVersions: (documentId: string) => ["documents", documentId, "versions"] as const,
   documentJobs: (documentId: string) => ["documents", documentId, "jobs"] as const,

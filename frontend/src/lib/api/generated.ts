@@ -151,6 +151,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/web-captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report the locally captured website corpus */
+        get: operations["getWebCaptures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/web-ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register captured pages and files as documents */
+        post: operations["ingestWebCaptures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{doc_id}": {
         parameters: {
             query?: never;
@@ -583,6 +617,7 @@ export interface components {
             kb_id: string;
             title: string;
             filename: string;
+            source_url?: string | null;
             /** @enum {string} */
             status: "DISCOVERED" | "VALIDATING" | "EXTRACTING" | "OCR_PENDING" | "OCR_PROCESSING" | "NORMALIZING" | "DUPLICATE_CHECK" | "REVIEW_REQUIRED" | "APPROVED" | "CHUNKING" | "EMBEDDING" | "INDEXING" | "INDEXED" | "REJECTED" | "FAILED";
             sha256?: string;
@@ -605,6 +640,30 @@ export interface components {
             total: number;
             limit: number;
             offset: number;
+        };
+        WebCaptureDocument: {
+            filename: string;
+            heading: string;
+            status: number;
+            bytes?: number | null;
+        };
+        WebCaptureSummary: {
+            available: boolean;
+            base?: string | null;
+            /** Format: date-time */
+            fetched_at?: string | null;
+            page_count: number;
+            document_count: number;
+            documents: components["schemas"]["WebCaptureDocument"][];
+        };
+        WebIngestRequest: {
+            /** Format: uuid */
+            kb_id: string;
+        };
+        WebIngestResult: {
+            pages_queued: number;
+            documents_queued: number;
+            skipped: number;
         };
         DocumentVersion: {
             /** Format: uuid */
@@ -1241,6 +1300,53 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getWebCaptures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capture summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebCaptureSummary"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    ingestWebCaptures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Captures queued for processing */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebIngestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getDocument: {

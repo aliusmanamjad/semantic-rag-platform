@@ -1,6 +1,6 @@
 # LDA chatbot integration
 
-v0.1 · 2026-12-10 · Status: **Proposed. The corpus is captured; the widget UI and the website-source ingestion package are not implemented yet.**
+v0.2 · 2026-12-10 · Status: **Corpus captured and ingestion implemented (D-072/D-073). The embeddable widget and the public LDA knowledge base are not implemented yet.**
 
 ## 1. What the live site is
 
@@ -16,8 +16,9 @@ v0.1 · 2026-12-10 · Status: **Proposed. The corpus is captured; the widget UI 
 Stored under `data/websites/` (gitignored), recorded in `data/websites/manifest.json`:
 
 - 30 rendered site pages: original HTML in `originals/<slug>/index.html`, readable text in `normalized/<slug>.txt`, with title and heading list per page.
-- 36 documents in `downloads/`: the 34 OWC forms (`downloads/owc-forms/`) plus two tender/notice PDFs, each with URL, heading, bytes and SHA-256.
+- 39 documents in `downloads/`: the 34 OWC forms (`downloads/owc-forms/`), three authority-meeting PDFs and two tender/notice PDFs, each with URL, heading, bytes and SHA-256.
 - `robots.txt` returned no rules. The crawl is capped at 30 pages; deeper sections can be captured later by raising the cap.
+- Ingestion is implemented: an admin calls `POST /api/v1/documents/web-ingest` (or **Add corpus to library** in the documents section). Every captured page becomes its own `.txt` document and every PDF its own document, each carrying `source_url` and running the normal pipeline to `INDEXED`. Near-duplicate content stops at `REVIEW_REQUIRED` instead of being silently overwritten (D-043/D-073).
 
 ## 3. Three ways to put the assistant on the LDA site
 
@@ -45,7 +46,7 @@ Add an "Ask LDA Assistant" link (header or One Window section) to a hosted page 
 
 ## 4. Prerequisites before any of the three
 
-- **Website-source ingestion** (D-034): turn the captured pages and downloads into indexed documents with source URLs and headings.
+- **Website-source ingestion** (D-072/D-073): implemented - the crawler captures pages/downloads and `web-ingest` queues them as separate documents.
 - **Public KB with the LDA corpus** and a grounded-answer eval on LDA questions.
 - **Security review:** public rate limits, no secrets in the widget, privacy notice, and the existing no-evidence behaviour (no LLM call when nothing clears the threshold).
 - **Ownership/hosting decision** for the assistant domain and TLS.

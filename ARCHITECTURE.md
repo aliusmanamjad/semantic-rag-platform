@@ -79,7 +79,7 @@ stateDiagram-v2
   INDEXED --> [*]
   REJECTED --> [*]
 ```
-Any non-terminal state may go to `FAILED` (error code/message stored); admin retry resumes at the failed step. B2 writes immutable originals to `data/documents/<sha256[:2]>/<sha256>.pdf`; `processed/`, `rejected/` and `failed/` are reserved for B3+ state handling and the original is never overwritten. `docs/LOCAL_SOURCE_INVENTORY.md` records local originals and planned website captures for reconciliation (D-038).
+Any non-terminal state may go to `FAILED` (error code/message stored); admin retry resumes at the failed step. Immutable originals are content-addressed under `data/documents/<sha256[:2]>/<sha256><suffix>`: `.pdf` for uploads and downloaded files, `.txt` for captured website pages (D-073). `processed/`, `rejected/` and `failed/` are reserved state directories and the original is never overwritten. Website captures keep their own immutable tree under `data/websites/` (D-072). `docs/LOCAL_SOURCE_INVENTORY.md` records local originals and captured website sources for reconciliation (D-038).
 
 ## 8. OCR
 `OcrEngine.ocr_pages(pdf_path, pages, languages, output_dir, version_id) -> OcrResult(pages, engine, version, languages, artifact_path, created_at, warnings)`. Default: copy only pages classed `OCR_REQUIRED`/`UNCERTAIN` into a subset PDF, run OCRmyPDF/Tesseract, store the output under `OCR_DIR/<version_id>/`, and map recognized text back to the **original** page numbers. Native page text is written under `EXTRACTED_DIR/<version_id>/native/`; normalization writes `page-N.txt`, `canonical.txt` and `metadata.json` under `EXTRACTED_DIR/<version_id>/normalized/`. Page provenance (class, method, engine/version/language/timestamp, warnings, text path) lives in `page_extractions`; the DB transaction is committed before OCR starts and reopened only to persist results. B3 preserves paragraph breaks and page markers; heading/table structure detection is deferred.
@@ -178,7 +178,7 @@ Celery + Redis. Planned queues: `ingest` (validate/extract/normalize/dedupe), `o
 Persist user message → run RAG stream → stream tokens → persist assistant message with source snapshot on completion (on disconnect: save partial with `status=incomplete`). History sent to the LLM = last `CHAT_HISTORY_TURNS` turns, kept in a separate prompt section from evidence. Follow-up rewrite is FR-RAG-10 (S). Title derived from first question; rename/delete owner-scoped (hard delete cascades messages).
 
 ## 17. Data flow (summary)
-Upload/inbox → validate → extract (+OCR) → normalize → dedupe (+review) → chunk → embed → index → retrievable. Question → authz → embed → filtered ANN → threshold → context (B6) → LLM → citation check → persisted answer (B7). Website sources (FR-WEB-01…03, D-034) join the same pipeline after normalization via a swappable `WebSource` fetch/extract adapter; no web fetching exists in B1–B6.
+Upload/inbox → validate → extract (+OCR) → normalize → dedupe (+review) → chunk → embed → index → retrievable. Question → authz → embed → filtered ANN → threshold → context (B6) → LLM → citation check → persisted answer (B7). Website sources (FR-WEB-01…03) join the same pipeline: `app.services.web_corpus.WebCorpusCrawler` captures HTML/normalized text and downloads, and `app.services.web_ingest.WebCorpusIngestor` registers each page as a `.txt` original and each PDF as a PDF original (D-072/D-073). Both formats use the normal document processing pipeline; a generic `WebSource` registry and external DB sources remain proposed (D-034/FR-SRC).
 
 ## 18. Entity relationship diagram
 See §11.
@@ -198,7 +198,7 @@ semantic-rag-platform/
 │  │  └─ app/   api/v1/ cli.py core/ db/ schemas/ services/ workers/
 │  └─ tests/    unit/ integration/ api/ eval/ fixtures/pdfs/
 ├─ frontend/    src/app src/components src/features src/lib/api src/mocks src/hooks src/proxy.ts   (frontend-first)
-├─ data/        documents/{inbox,processing,<sha-prefix>,processed,rejected,failed} extracted/ ocr/ websites/ (planned, not created)
+├─ data/        documents/{inbox,processing,<sha-prefix>,processed,rejected,failed} extracted/ ocr/ websites/
 ├─ docs/        api/openapi.yaml   ops/   LOCAL_SOURCE_INVENTORY.md
 └─ scripts/     fixture generation, admin bootstrap helpers
 ```
@@ -226,12 +226,12 @@ Transient (network, 5xx, lock) → retry with backoff; permanent → `FAILED` + 
 Hybrid retrieval (tsvector + RRF) · reranker (cross-encoder) · additional loaders · object storage · per-user KB grants · SSO/MFA · webhooks · eval dashboard · per-model embedding tables.
 
 ## 25. Expansion boundaries (documents only, 2026-11-29)
-E1 is implemented as the separate archive/restore gate approved by OD-11/D-065. E2–E9 in PRD §20 remain planned requirements, not implemented runtime behaviour, and authorize no further contract, schema, config, generated-type, endpoint or deployment change by this section.
+E1 is implemented as the separate archive/restore gate approved by OD-11/D-065. The E5 public-website capture and ingestion slice is implemented under D-072/D-073 (crawler CLI, capture manifest, admin `web-ingest`, `source_url` provenance); the remaining E2–E9 items in PRD §20 stay planned and authorize no further contract, schema, config, generated-type, endpoint or deployment change by this section.
 
 - **E1 admin control (implemented):** admin-only `DELETE /documents/{doc_id}` and `POST /documents/{doc_id}/restore` pass through `app.services` → SQL, set or clear `archived_at`/`archived_by`, append audit events, and preserve originals, versions, status and `active_version_id`. Retrieval, default lists, admin stats and dedupe/processing guards apply the archive marker in SQL; admin detail and `include_archived` list access remain explicit. The frontend exposes archive, restore and an archived-view filter.
 - **E2 admin control (proposed):** user create/delete/grant/revoke remains admin-only backend routes → services → SQL and waits for OD-12; every future action must append an audit event and enforce authorization in SQL.
 - **E3/E4 observation:** global processing monitor, KB explorer and metrics would read authoritative version/job/chunk rows and persisted domain events. No Python-side access filtering, UI-inferred success, PII in metrics, or metric definition before OD-19.
-- **E5 sources:** `WebSource` (D-034) and a proposed read-only `ExternalSource` stay framework-free ports under `rag/ports`; adapters live in `app/services`. Fetch/extract is deterministic and provenance-bearing, then joins the existing normalize → dedupe → chunk → embed → index pipeline. The LLM never authors or executes a scrape; allow-list, robots/permission, credentials and refresh come from OD-14/OD-15.
+- **E5 sources:** the public-web slice is delivered (D-072/D-073): the browser-free crawler and web ingestor are provenance-bearing and feed the existing normalize → dedupe → chunk → embed → index pipeline. A generic `WebSource` registry (D-034), admin-triggered fetch/scheduling and a read-only `ExternalSource` remain proposed; if added they stay framework-free ports under `rag/ports` with adapters in `app/services`. The LLM never authors or executes a scrape; allow-list, robots/permission, credentials and refresh come from OD-14/OD-15.
 - **E6/E7 model and agent control:** task routing extends the existing `LlmProvider` port; MCP tools and loop/sequence/reflect schemes need separate dependency, licence and security decisions. No DB transaction may span an LLM, fetch or tool call; tool output is untrusted data; config/model changes require eval evidence and atomic reindex.
 - **E8 embed:** a public-only widget uses the existing public-session contract, origin allow-list, `frame-ancestors`/CSP and rate limits. It cannot reach auth/admin cookies or privileged routes.
 - **E9 transcripts:** an admin cross-user chat view is blocked by AC-10 and OD-13 and remains absent unless explicitly approved.

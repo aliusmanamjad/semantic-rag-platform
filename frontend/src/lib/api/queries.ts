@@ -27,6 +27,7 @@ import type {
   ProcessingJob,
   User,
   UserPage,
+  WebCaptureSummary,
 } from "./types";
 
 export const apiQueries = {
@@ -46,6 +47,10 @@ export const apiQueries = {
   documents: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.documents(filters),
     queryFn: () => apiFetch<DocumentPage>(withQuery("/api/v1/documents", filters)),
+  }),
+  webCaptures: () => ({
+    queryKey: queryKeys.webCaptures,
+    queryFn: () => apiFetch<WebCaptureSummary>("/api/v1/documents/web-captures"),
   }),
   document: (documentId: string) => ({
     queryKey: queryKeys.document(documentId),

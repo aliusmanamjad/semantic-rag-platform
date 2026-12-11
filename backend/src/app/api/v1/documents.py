@@ -11,6 +11,7 @@ from app.api.deps import (
     access_context,
     document_service_dependency,
     settings_dependency,
+    web_ingest_service_dependency,
 )
 from app.core.config import Settings
 from app.schemas.documents import (
@@ -22,14 +23,18 @@ from app.schemas.documents import (
     ProcessingJobRead,
     WebCaptureDocument,
     WebCaptureSummary,
+    WebIngestRequest,
+    WebIngestResult,
 )
 from app.services.document_actions import DocumentLifecycleService
 from app.services.web_corpus import load_manifest
+from app.services.web_ingest import WebCorpusIngestor
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 ContextDep = Annotated[AccessContext, Depends(access_context)]
 ServiceDep = Annotated[DocumentLifecycleService, Depends(document_service_dependency)]
+WebIngestDep = Annotated[WebCorpusIngestor, Depends(web_ingest_service_dependency)]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
 
 
@@ -112,6 +117,21 @@ def web_captures(
         document_count=len(documents),
         documents=documents,
     )
+
+
+@router.post(
+    "/web-ingest",
+    response_model=WebIngestResult,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Queue website captures as documents",
+)
+def ingest_web_captures(
+    payload: WebIngestRequest,
+    admin: AdminDep,
+    service: WebIngestDep,
+) -> WebIngestResult:
+    """Register captured pages and files, then process them like uploads."""
+    return service.ingest(payload.kb_id, admin.id)
 
 
 @router.get("/{doc_id}", response_model=DocumentDetail, summary="Get document detail")

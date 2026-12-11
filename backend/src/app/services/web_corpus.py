@@ -142,8 +142,9 @@ def load_manifest(output_dir: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        payload: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        # utf-8-sig tolerates a BOM left by editing tools; corrupt files are ignored.
+        payload: dict[str, Any] = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return None
     return payload
 

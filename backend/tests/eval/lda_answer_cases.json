@@ -1,0 +1,93 @@
+{
+  "notes": "Real-corpus answer-quality cases over the LDA website corpus. Each inner array in `facts` is one group of acceptable alternatives; every group must match the answer for the case to pass. `answerable` cases gate the eval; `diagnostic` cases are reported but not gated (table-shaped pages are harder to chunk). `unanswerable` cases must return NO_EVIDENCE with no sources and no LLM call.",
+  "cases": [
+    {
+      "id": "building-plan-approval",
+      "question": "What is the procedure for approval of a building plan at LDA?",
+      "kind": "answerable",
+      "facts": [
+        ["ownership", "allotment", "site plan"],
+        ["cnic", "id card"],
+        ["drawing", "plan"],
+        ["challan", "fee"]
+      ]
+    },
+    {
+      "id": "contact-address",
+      "question": "What is the postal address of the LDA Johar Town office?",
+      "kind": "answerable",
+      "facts": [["467"], ["johar town"], ["lahore"]]
+    },
+    {
+      "id": "one-window-timings",
+      "question": "What are the One Window Cell timings at LDA?",
+      "kind": "answerable",
+      "facts": [["9:00"], ["2:00"], ["6:00"]]
+    },
+    {
+      "id": "lda-vision",
+      "question": "What is LDA's vision?",
+      "kind": "answerable",
+      "facts": [["world-class", "world class"], ["public service"]]
+    },
+    {
+      "id": "plot-transfer-documents",
+      "question": "What documents are required for a plot transfer at LDA?",
+      "kind": "answerable",
+      "facts": [
+        ["id card", "cnic"],
+        ["ownership"],
+        ["photograph"],
+        ["stamp duty", "cvt"]
+      ]
+    },
+    {
+      "id": "lda-wings",
+      "question": "Which specialized wings does LDA work through?",
+      "kind": "answerable",
+      "facts": [["urban development"], ["tepa"]]
+    },
+    {
+      "id": "commercialization-procedure",
+      "question": "What is the procedure for commercialization of a property in LDA?",
+      "kind": "answerable",
+      "facts": [["ownership", "allotment"], ["cnic"], ["pay order"], ["challan", "fee"]]
+    },
+    {
+      "id": "noc-letter-requirements",
+      "question": "What is needed to get a NOC letter from LDA?",
+      "kind": "answerable",
+      "facts": [["ownership", "allotment"], ["cnic"], ["challan", "fee"]]
+    },
+    {
+      "id": "completion-certificate-requirements",
+      "question": "What documents are needed for a completion certificate?",
+      "kind": "answerable",
+      "facts": [["ownership", "allotment"], ["electricity", "sui gas"], ["noc"]]
+    },
+    {
+      "id": "scheme-approval-date",
+      "question": "When was the Abid Town scheme approved by LDA?",
+      "kind": "diagnostic",
+      "facts": [["1980"], ["abid town"]]
+    },
+    {
+      "id": "unanswerable-chief-minister",
+      "question": "Who is the current Chief Minister of Punjab?",
+      "kind": "unanswerable",
+      "facts": []
+    },
+    {
+      "id": "unanswerable-lahore-population",
+      "question": "What is the population of Lahore district?",
+      "kind": "unanswerable",
+      "facts": []
+    },
+    {
+      "id": "unanswerable-employee-count",
+      "question": "How many employees does LDA have?",
+      "kind": "unanswerable",
+      "facts": []
+    }
+  ]
+}

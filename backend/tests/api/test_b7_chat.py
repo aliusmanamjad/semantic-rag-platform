@@ -286,7 +286,7 @@ def test_regular_user_cannot_manage_api_clients(
 def test_b7_contract_paths_are_registered(api: tuple[FastAPI, TestClient]) -> None:
     paths = set(api[0].openapi()["paths"])
 
-    assert len(paths) == 31
+    assert len(paths) == 33
     assert {
         "/api/v1/conversations",
         "/api/v1/conversations/{conversation_id}",
@@ -297,4 +297,6 @@ def test_b7_contract_paths_are_registered(api: tuple[FastAPI, TestClient]) -> No
         "/api/v1/api-clients",
         "/api/v1/api-clients/{client_id}",
         "/api/v1/documents/{doc_id}/restore",
+        "/api/v1/documents/web-captures",
+        "/api/v1/documents/web-ingest",
     }.issubset(paths)

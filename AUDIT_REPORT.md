@@ -1,5 +1,61 @@
 # AUDIT_REPORT
 
+## 2026-12-10 - Existing Application Adaptation Audit
+
+**Status: audit complete; Sprint 0 baseline/safety executed 2026-12-11. Feature sprints not started.**
+
+Sprint 0 verified and committed the current worktree, replayed migrations on the disposable `rag_test` database, re-ran the backend suite against `rag_test`, and re-ran the frontend lint/typecheck/unit/build checks. D-069 remains proposed. Sprint 1 waits at the gate for approval of the reviewer scope and authorization matrix.
+
+The existing application is a modular monolith with a working PDF RAG backend and Next.js UI. It should be adapted rather than rebuilt.
+
+### Verified baseline
+
+- PostgreSQL/pgvector and Redis are healthy.
+- `/health` and `/ready` return success.
+- Backend static checks pass.
+- Migration `c3d4e5f6a7b8` is clean and has a downgrade.
+- The full backend suite passes against disposable database `rag_test`.
+- Frontend lint, typecheck, 81 unit tests and production build pass.
+- The real X1 rerun passed all seven acceptance criteria after retrieval calibration.
+- Website capture and web-document ingestion are implemented in the current worktree.
+
+### Major adaptation findings
+
+| Finding | Classification | Evidence |
+|---|---|---|
+| PDF ingestion, RAG retrieval and cited chat | KEEP | B2-B7 implementation and tests |
+| Premium public/admin shell | KEEP / TWEAK | F0-F7; premium U1-U4 slices |
+| Public chat with public-KB SQL filtering | KEEP / EXTEND | Public-session implementation and public tests |
+| Separate reviewer role/portal | ADD | Only `admin` and `user` roles exist |
+| Full user CRUD/grants | EXTEND | List/role/status exist; create/delete/grants do not |
+| Document CRUD/purge | EXTEND | Archive/restore exists; hard lifecycle decisions remain |
+| Chat review, FAQ capture and filtration | ADD | No chat-review or FAQ workflow exists |
+| LLM registry/task routing | ADD | A single OpenAI-compatible adapter exists |
+| Embeddable LDA widget | ADD | Public chat exists; embed route, script and CSP contract do not |
+| Website corpus | EXTEND | Crawler and ingestion exist; public KB deployment/eval remain |
+| Runtime chunk/model controls | OUT OF SCOPE initially | No runtime configuration surface; eval-gated future package |
+| MCP/agents | OUT OF SCOPE initially | No MCP or agent runtime exists |
+
+### Main risks
+
+1. Dirty worktree and uncommitted live/web-corpus evidence.
+2. Stale status and architecture documentation.
+3. No dedicated reviewer role or operations authorization matrix.
+4. Real retrieval calibration is corpus-specific and not yet a complete answer-quality harness.
+5. D-069 timestamp defaults remain unresolved.
+6. Public widget and public corpus deployment require security and hosting decisions.
+7. Compose lacks API, migration, worker and frontend services.
+
+### Unresolved decisions
+
+- Final reviewer permissions and operations hierarchy.
+- Public KB contents and public FAQ policy.
+- Chat transcript privacy, retention and redaction.
+- Whether document purge/replace is in the release.
+- LDA public domain, TLS, widget hosting and origin policy.
+- Cloud versus local LLM deployment and secret ownership.
+- Production backup, restore and deployment owner.
+
 ## Stage A status
 
 **HALTED AT A1 — stop condition hit.** The workspace is not a Git repository, so branch, HEAD and working-tree status cannot be recorded and the required later `git diff --exit-code` check cannot be executed. No A2–A5 audit work, Stage B implementation, or Stage C document was started. No baseline claim is made.
