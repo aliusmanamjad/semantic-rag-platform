@@ -189,3 +189,4 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 | LDA-AGENT-01 | OUT OF SCOPE initially | No agent/MCP runtime | Defer until approved agent/operations gates |
 | LDA-WIDGET-01 | ADD | Public chat API/session exists | Add embed route/script, CSP/origin policy and public KB allow-list |
 | LDA-BRAND-01 | KEEP / TWEAK | Premium design system and existing LDA branding | Controlled token/asset changes only |
+| LDA-BASE-01 | DONE (2026-12-11) | Dirty worktree with verified web-ingestion and audit work | Committed `a2c1ce3`; migration down/up on `rag_test`; backend 181 passed / 2 opt-in skips; frontend 81 tests, lint/typecheck/build; docs reconciled; tree clean |

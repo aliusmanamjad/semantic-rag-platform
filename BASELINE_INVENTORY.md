@@ -2,13 +2,13 @@
 
 ## Audit date
 
-2026-12-10
+2026-12-10; Sprint 0 baseline re-verified 2026-12-11.
 
 ## Repository and branch
 
 - Branch: `feat/x1-rerun-premium-ui-web-corpus`
-- HEAD: `7547c0d`
-- State: 32 modified tracked files and 10 untracked files
+- HEAD: `a2c1ce3` (Sprint 0 baseline commit, 2026-12-11)
+- State: clean worktree after Sprint 0
 - Database migration head: `c3d4e5f6a7b8`
 - Existing application: modular monolith, not a greenfield project
 
@@ -77,13 +77,12 @@ The latest migration adds nullable `documents.source_url` for web provenance.
 
 ## Tests
 
-- Backend static: Ruff, Ruff format and mypy pass.
-- Backend: full suite passed against disposable `rag_test` in the latest recorded run.
-- Frontend: 81 unit tests passed in the current worktree.
-- Frontend: lint, typecheck and production build pass.
-- Migration: `c3d4e5f6a7b8` applies and downgrades and `alembic check` is clean.
-- Live ops: `/health` and `/ready` pass.
-- Playwright: mock and live-chat evidence exists, but opt-in live runs require explicit configuration.
+- Backend static: Ruff, Ruff format and mypy pass (51 files).
+- Backend: full suite passed against disposable `rag_test` on 2026-12-11: 181 passed, 2 opt-in real-model evals skipped.
+- Frontend: 81 unit tests passed; lint, typecheck, format and production build pass (17 routes).
+- Migration: `c3d4e5f6a7b8` downgrades to base and re-applies; `alembic check` is clean.
+- Live ops: `/health` and `/ready` passed during the 2026-12-10 audit; Ollama was not running during the Sprint 0 re-check, so `/ready` was not re-run live.
+- Playwright: mock and live-chat evidence exists, but opt-in live runs require explicit configuration; not re-run in Sprint 0.
 
 ## Current known limitations
 

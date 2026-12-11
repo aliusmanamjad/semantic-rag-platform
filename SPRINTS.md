@@ -2,7 +2,7 @@
 
 Sprints start only after owner approval of the change plan. Each sprint ends at a gate and must preserve the existing architecture.
 
-**Status 2026-12-11:** Sprint 0 executed and closed. Sprint 1 is waiting at its gate; no feature code is authorized until the reviewer scope and authorization matrix are approved.
+**Status 2026-12-11:** Sprint 0 executed and closed at baseline commit `a2c1ce3` with a clean worktree. Sprint 1 is waiting at its gate; no feature code is authorized until the reviewer scope and authorization matrix are approved.
 
 ## Sprint 0 - Baseline and safety
 

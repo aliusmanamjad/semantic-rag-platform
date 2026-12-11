@@ -4,7 +4,7 @@
 
 **Status: audit complete; Sprint 0 baseline/safety executed 2026-12-11. Feature sprints not started.**
 
-Sprint 0 verified and committed the current worktree, replayed migrations on the disposable `rag_test` database, re-ran the backend suite against `rag_test`, and re-ran the frontend lint/typecheck/unit/build checks. D-069 remains proposed. Sprint 1 waits at the gate for approval of the reviewer scope and authorization matrix.
+Sprint 0 verified and committed the current worktree at `a2c1ce3`, replayed migrations on the disposable `rag_test` database, re-ran the backend suite against `rag_test` (181 passed, 2 opt-in skips), and re-ran the frontend lint/typecheck/format/unit/build checks (81 tests). D-069 remains proposed. Sprint 1 waits at the gate for approval of the reviewer scope and authorization matrix.
 
 The existing application is a modular monolith with a working PDF RAG backend and Next.js UI. It should be adapted rather than rebuilt.
 

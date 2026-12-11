@@ -566,3 +566,22 @@
 
 **Gate status:** audit and blueprint complete for owner review. Implementation waits for approval.
 
+## 2026-12-11 - Sprint 0: verified baseline and safety
+
+**Slice:** Sprint 0 from `SPRINTS.md`; branch `feat/x1-rerun-premium-ui-web-corpus`; baseline commit `a2c1ce3`.
+
+**Completed:** reviewed the uncommitted D-073 web-ingestion slice and the LDA adaptation audit, then committed the whole verified worktree as the reproducible baseline. Replayed the full migration chain on the disposable `rag_test` database (`downgrade base` -> `upgrade head` -> `alembic check`) and re-ran both test suites. Reconciled stale documentation: D-034 is superseded for public capture by D-072; ARCHITECTURE §7/§17/§25 now describe mixed `.pdf`/`.txt` content-addressed originals and the delivered web capture/ingestion path; COMPLETION_PLAN records the active sprint sequence and the verified baseline; README, TRACEABILITY and `docs/LOCAL_SOURCE_INVENTORY.md` were aligned. D-069 was not approved, so no timestamp migration was written.
+
+**Files:** baseline commit `a2c1ce3` (53 files) including `backend/src/app/services/{web_ingest,inline_processing,extractor}.py`, `backend/src/rag/extraction/text_extractor.py`, migration `c3d4e5f6a7b8`, `backend/tests/{api/test_documents.py,unit/test_web_corpus.py,unit/test_text_extractor.py,unit/test_inline_processing.py,eval/test_real_answer_eval.py,eval/lda_answer_cases.json}`, `frontend/src/features/documents/{web-capture-card.tsx,use-web-captures.ts,web-capture-card.test.tsx}`, `docs/api/openapi.yaml`, generated types and the audit/sprint documents. This follow-up commit updates `BASELINE_INVENTORY.md`, `TRACEABILITY.md`, `COMPLETION_PLAN.md` and this log.
+
+**Tests performed (results):**
+- `uv lock --check` — pass (129 packages); `uv run ruff check`, `uv run ruff format --check` (183 files) and `uv run mypy` (51 files) — pass.
+- `POSTGRES_DB=rag_test uv run alembic downgrade base` -> `upgrade head` -> `check` — pass; head `c3d4e5f6a7b8` and no schema drift.
+- `POSTGRES_DB=rag_test uv run pytest -v --junitxml=.pytest-results.xml` — **181 passed, 2 skipped** in 161.94 s; the skips are the opt-in `test_real_answer_eval.py` and `test_real_retrieval_eval.py` harnesses.
+- Frontend: `eslint`, `tsc --noEmit`, `prettier --check`, `vitest run` (30 files / **81 tests**) and `next build` (17 routes) — pass.
+- Repository state after the baseline commit — clean; no generated `.pytest-results.xml` committed.
+
+**Known issues:** D-069 remains proposed and unimplemented. The real answer eval was added in the baseline but not run (no report exists); it needs a live API and credentials (`REAL_ANSWER_EVAL=1`). Playwright was not re-run in Sprint 0, and live `/ready` was not re-run because Ollama was not running; the prior gate evidence remains the record. Reviewer permissions and the Sprint 1 authorization matrix are still unresolved.
+
+**Gate status:** Sprint 0 is complete. Sprint 1 (reviewer role and portal separation) is **not started** and waits for owner approval of the reviewer scope and authorization matrix. No MVP or production-readiness claim is made.
+
