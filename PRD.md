@@ -14,17 +14,19 @@ Knowledge locked in PDFs (digital and scanned) is hard to search by meaning. Gen
 Admins (knowledge managers) · authenticated users · public visitors · integrating developers (API clients).
 
 ## 5. Roles & permissions
-Roles stored: `admin`, `user`. "Public" = unauthenticated anonymous session. "API client" = key-holder scoped to KBs.
+Roles stored: `admin`, `reviewer`, `user` (D-078). "Public" = unauthenticated anonymous session. "API client" = key-holder scoped to KBs.
 
-| Capability | Public | User | Admin | API client |
-|---|---|---|---|---|
-| Query `public` KBs | ✓ | ✓ | ✓ | if granted |
-| Query `authenticated` KBs | ✗ | ✓ | ✓ | if granted |
-| Query `private` KBs | ✗ | ✗ | ✓ | if granted |
-| Persistent chat history | session only | own | own | ✗ |
-| Upload/manage docs, review dupes, KBs, users, API keys | ✗ | ✗ | ✓ | ✗ |
+| Capability | Public | User | Reviewer | Admin | API client |
+|---|---|---|---|---|---|
+| Query `public` KBs | ✓ | ✓ | ✓ | ✓ | if granted |
+| Query `authenticated` KBs | ✗ | ✓ | ✓ | ✓ | if granted |
+| Query `private` KBs | ✗ | ✗ | ✓ | ✓ | if granted |
+| Read document/version/job/extraction detail and audit log | ✗ | own-visible only | ✓ | ✓ | ✗ |
+| Decide duplicate candidates; reprocess/retry documents | ✗ | ✗ | ✓ | ✓ | ✗ |
+| Upload, inbox scan, web ingest, archive/restore; KB/user/API-key management | ✗ | ✗ | ✗ | ✓ | ✗ |
+| Persistent chat history | session only | own | own | own | ✗ |
 
-Enforced in the backend on every route (NFR-SEC-01).
+Enforced in the backend on every route (NFR-SEC-01). Reviewers share the admin read scope (`is_staff`) but not management actions; only an admin can grant or revoke the role.
 
 ## 6. Knowledge bases & administration
 | ID | Requirement | Pri |
@@ -32,7 +34,7 @@ Enforced in the backend on every route (NFR-SEC-01).
 | FR-KB-01 | KB has `access_level` ∈ {private, authenticated, public}; admin CRUD | M |
 | FR-ADM-01 | Dashboard stats: total/indexed/pending docs, OCR-required, duplicate candidates, failed jobs, chunks, embeddings, recent activity | M |
 | FR-ADM-02 | User management: list, change role, deactivate | M |
-| FR-ADM-03 | Audit log for admin actions (upload, scan, review, reprocess, role change, key create/revoke) | M |
+| FR-ADM-03 | Audit log for admin actions (upload, scan, review, reprocess, role change, key create/revoke); reviewers read the same log | M |
 
 ## 7. Non-functional requirements
 | ID | Requirement | Pri |
@@ -117,7 +119,7 @@ Inputs: admin upload or inbox folder. Flow: DISCOVERED → VALIDATING → EXTRAC
 | FR-AUTH-01 | Register, login, logout, `me` | M |
 | FR-AUTH-02 | Passwords hashed (argon2id); minimum length configurable | M |
 | FR-AUTH-03 | Short-lived access token + rotating refresh via httpOnly cookies; server-side revocation | M |
-| FR-AUTH-04 | RBAC (`admin`, `user`) enforced server-side | M |
+| FR-AUTH-04 | RBAC (`admin`, `reviewer`, `user`) enforced server-side; reviewer = read + duplicate decisions + reprocess/retry only | M |
 | FR-AUTH-05 | Admin bootstrap via CLI only; no default credentials | M |
 | FR-AUTH-06 | Rate limits on auth endpoints | M |
 | FR-AUTH-07 | Email verification, password reset, MFA/SSO | F |
@@ -171,7 +173,7 @@ Premium SaaS look (tokens, typography, rounded cards, subtle gradients/shadows),
 | AC-08 | Instructions embedded in a document do not alter system behavior |
 | AC-09 | Public visitor cannot reach non-public KB content or other sessions' chats |
 | AC-10 | User A cannot read/rename/delete User B's conversations (404) |
-| AC-11 | Admin routes: 401 anonymous, 403 user |
+| AC-11 | Admin routes: 401 anonymous, 403 user; reviewer routes: 401 anonymous, 403 user, allowed for reviewer/admin; reviewer receives 403 on upload/ingest/archive/restore/KB/user/API-key management |
 | AC-12 | History persists across logout/login; streaming works |
 | AC-13 | Rate limits enforced on auth, public, API-key routes |
 | AC-14 | Fresh clone → documented steps → stack up; migrations apply and roll back cleanly |

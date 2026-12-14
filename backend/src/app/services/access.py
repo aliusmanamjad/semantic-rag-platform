@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.enums import KBAccessLevel
+from app.db.enums import STAFF_ROLES, KBAccessLevel
 from app.db.models.auth import ApiClient, PublicSession, User
 from app.db.models.catalog import KnowledgeBase
 
@@ -26,6 +26,11 @@ class AccessContext:
     def is_admin(self) -> bool:
         return self.user is not None and self.user.role.value == "admin"
 
+    @property
+    def is_staff(self) -> bool:
+        """Reviewers share the admin read scope but not management actions."""
+        return self.user is not None and self.user.role in STAFF_ROLES
+
 
 def visible_kb_ids(session: Session, context: AccessContext) -> list[uuid.UUID]:
     """Return KB IDs the principal may read; filters are applied in SQL by callers."""
@@ -38,7 +43,7 @@ def visible_kb_ids(session: Session, context: AccessContext) -> list[uuid.UUID]:
         statement = statement.where(KnowledgeBase.access_level == KBAccessLevel.PUBLIC)
     elif context.user is None:
         return []
-    elif not context.is_admin:
+    elif not context.is_staff:
         statement = statement.where(
             KnowledgeBase.access_level.in_([KBAccessLevel.PUBLIC, KBAccessLevel.AUTHENTICATED])
         )

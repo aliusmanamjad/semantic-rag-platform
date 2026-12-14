@@ -17,7 +17,11 @@ from rag.domain.enums import (
 
 class UserRole(StrEnum):
     ADMIN = "admin"
+    REVIEWER = "reviewer"
     USER = "user"
+
+
+STAFF_ROLES: frozenset[UserRole] = frozenset({UserRole.ADMIN, UserRole.REVIEWER})
 
 
 class KBAccessLevel(StrEnum):
@@ -59,6 +63,7 @@ __all__ = [
     "MessageRole",
     "MessageStatus",
     "PageClass",
+    "STAFF_ROLES",
     "UserRole",
     "db_enum",
 ]

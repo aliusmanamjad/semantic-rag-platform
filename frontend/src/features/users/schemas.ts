@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { UserPatch } from "@/lib/api/types";
 
 export const userAccessSchema = z.object({
-  role: z.enum(["admin", "user"]),
+  role: z.enum(["admin", "reviewer", "user"]),
   status: z.enum(["active", "inactive"]),
 });
 

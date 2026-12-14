@@ -22,7 +22,13 @@ function formatBytes(value: number | null | undefined): string {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function WebCaptureCard({ knowledgeBases }: { knowledgeBases: KnowledgeBase[] }) {
+export function WebCaptureCard({
+  knowledgeBases,
+  readOnly = false,
+}: {
+  knowledgeBases: KnowledgeBase[];
+  readOnly?: boolean;
+}) {
   const captures = useWebCaptures();
   const [kbId, setKbId] = useState(knowledgeBases[0]?.id ?? "");
   const summary = captures.summary;
@@ -48,6 +54,7 @@ export function WebCaptureCard({ knowledgeBases }: { knowledgeBases: KnowledgeBa
             Captured pages and downloaded files become separate documents and are processed
             automatically through the same pipeline as uploads. Near-duplicates stop in duplicate
             review rather than being overwritten.
+            {readOnly ? " Adding the corpus to a knowledge base stays with administrators." : ""}
           </CardDescription>
         </div>
         <Button
@@ -109,46 +116,50 @@ export function WebCaptureCard({ knowledgeBases }: { knowledgeBases: KnowledgeBa
               </div>
             </dl>
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <div className="space-y-2">
-                <Label htmlFor="web-capture-kb">Add to knowledge base</Label>
-                <Select value={kbId} onValueChange={setKbId}>
-                  <SelectTrigger id="web-capture-kb">
-                    <SelectValue placeholder="Choose a knowledge base" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {knowledgeBases.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button
-                type="button"
-                onClick={() => void queue()}
-                disabled={kbId === "" || captures.ingesting}
-              >
-                <Layers className="size-4" aria-hidden="true" />
-                {captures.ingesting ? "Queueing…" : "Add corpus to library"}
-              </Button>
-            </div>
+            {!readOnly && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <div className="space-y-2">
+                    <Label htmlFor="web-capture-kb">Add to knowledge base</Label>
+                    <Select value={kbId} onValueChange={setKbId}>
+                      <SelectTrigger id="web-capture-kb">
+                        <SelectValue placeholder="Choose a knowledge base" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {knowledgeBases.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => void queue()}
+                    disabled={kbId === "" || captures.ingesting}
+                  >
+                    <Layers className="size-4" aria-hidden="true" />
+                    {captures.ingesting ? "Queueing…" : "Add corpus to library"}
+                  </Button>
+                </div>
 
-            <div role="status" aria-live="polite" className="space-y-1 text-sm">
-              {captures.ingestError !== null && (
-                <p className="rounded-md border border-destructive px-3 py-2 text-destructive">
-                  {captures.ingestError}
-                </p>
-              )}
-              {captures.lastResult !== undefined && (
-                <p className="rounded-md border px-3 py-2">
-                  Queued {captures.lastResult.pages_queued} page(s) and{" "}
-                  {captures.lastResult.documents_queued} file(s); {captures.lastResult.skipped}{" "}
-                  already in the library.
-                </p>
-              )}
-            </div>
+                <div role="status" aria-live="polite" className="space-y-1 text-sm">
+                  {captures.ingestError !== null && (
+                    <p className="rounded-md border border-destructive px-3 py-2 text-destructive">
+                      {captures.ingestError}
+                    </p>
+                  )}
+                  {captures.lastResult !== undefined && (
+                    <p className="rounded-md border px-3 py-2">
+                      Queued {captures.lastResult.pages_queued} page(s) and{" "}
+                      {captures.lastResult.documents_queued} file(s); {captures.lastResult.skipped}{" "}
+                      already in the library.
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
 
             {summary.documents.length > 0 ? (
               <div className="space-y-2">

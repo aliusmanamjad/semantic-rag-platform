@@ -20,7 +20,13 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function DocumentDetailView({ documentId }: { documentId: string }) {
+export function DocumentDetailView({
+  documentId,
+  canManageArchive = true,
+}: {
+  documentId: string;
+  canManageArchive?: boolean;
+}) {
   const controller = useDocumentDetail(documentId);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -144,16 +150,18 @@ export function DocumentDetailView({ documentId }: { documentId: string }) {
                     Reprocess
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={controller.mutating}
-                  onClick={() => void run(async () => controller.archive(document.id))}
-                >
-                  Archive
-                </Button>
+                {canManageArchive && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={controller.mutating}
+                    onClick={() => void run(async () => controller.archive(document.id))}
+                  >
+                    Archive
+                  </Button>
+                )}
               </>
-            ) : (
+            ) : canManageArchive ? (
               <Button
                 type="button"
                 disabled={controller.mutating}
@@ -161,7 +169,7 @@ export function DocumentDetailView({ documentId }: { documentId: string }) {
               >
                 Restore
               </Button>
-            )}
+            ) : null}
           </div>
         </CardContent>
       </Card>

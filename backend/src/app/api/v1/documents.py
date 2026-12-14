@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from app.api.deps import (
     AccessContext,
     AdminDep,
+    ReviewerDep,
     access_context,
     document_service_dependency,
     settings_dependency,
@@ -91,11 +92,11 @@ def scan_inbox(admin: AdminDep, service: ServiceDep) -> InboxScanResult:
     summary="Website corpus captures",
 )
 def web_captures(
-    admin: AdminDep,
+    reviewer: ReviewerDep,
     settings: Annotated[Settings, Depends(settings_dependency)],
 ) -> WebCaptureSummary:
     """Report the locally captured website corpus, if one exists."""
-    _ = admin
+    _ = reviewer
     manifest = load_manifest(settings.documents_dir.parent / "websites")
     if manifest is None:
         return WebCaptureSummary(available=False)
@@ -159,8 +160,10 @@ def list_jobs(
     status_code=status.HTTP_202_ACCEPTED,
     summary="Create a new version",
 )
-def reprocess_document(doc_id: uuid.UUID, admin: AdminDep, service: ServiceDep) -> DocumentRead:
-    return service.reprocess(doc_id, admin.id)
+def reprocess_document(
+    doc_id: uuid.UUID, reviewer: ReviewerDep, service: ServiceDep
+) -> DocumentRead:
+    return service.reprocess(doc_id, reviewer.id)
 
 
 @router.post(
@@ -169,8 +172,8 @@ def reprocess_document(doc_id: uuid.UUID, admin: AdminDep, service: ServiceDep) 
     status_code=status.HTTP_202_ACCEPTED,
     summary="Retry a failed step",
 )
-def retry_document(doc_id: uuid.UUID, admin: AdminDep, service: ServiceDep) -> DocumentRead:
-    return service.retry(doc_id, admin.id)
+def retry_document(doc_id: uuid.UUID, reviewer: ReviewerDep, service: ServiceDep) -> DocumentRead:
+    return service.retry(doc_id, reviewer.id)
 
 
 @router.delete("/{doc_id}", response_model=DocumentRead, summary="Archive a document")

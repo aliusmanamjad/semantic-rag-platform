@@ -15,7 +15,12 @@ import { WebCaptureCard } from "./web-capture-card";
 
 const PAGE_SIZE = 20;
 
-export function DocumentManager() {
+interface Props {
+  mode?: "admin" | "reviewer";
+}
+
+export function DocumentManager({ mode = "admin" }: Props = {}) {
+  const canManage = mode === "admin";
   const [filters, setFilters] = useState<DocumentFilters>({ limit: PAGE_SIZE, offset: 0 });
   const [uploadOpen, setUploadOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -83,25 +88,29 @@ export function DocumentManager() {
         <Button type="button" variant="outline" onClick={() => void documents.refresh()}>
           Refresh
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={documents.mutating}
-          onClick={() =>
-            void runAction(async () => {
-              const result = await documents.scan();
-              setActionError(null);
-              setScanNotice(`Inbox scan queued ${result.enqueued} document(s).`);
-            })
-          }
-        >
-          Scan inbox
-        </Button>
-        <Button type="button" onClick={() => setUploadOpen(true)}>
-          Upload PDF
-        </Button>
+        {canManage && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={documents.mutating}
+              onClick={() =>
+                void runAction(async () => {
+                  const result = await documents.scan();
+                  setActionError(null);
+                  setScanNotice(`Inbox scan queued ${result.enqueued} document(s).`);
+                })
+              }
+            >
+              Scan inbox
+            </Button>
+            <Button type="button" onClick={() => setUploadOpen(true)}>
+              Upload PDF
+            </Button>
+          </>
+        )}
       </div>
-      <WebCaptureCard knowledgeBases={knowledgeBases.items} />
+      <WebCaptureCard knowledgeBases={knowledgeBases.items} readOnly={!canManage} />
       <Card className="p-4">
         <DocumentFiltersBar
           knowledgeBases={knowledgeBases.items}
@@ -112,17 +121,25 @@ export function DocumentManager() {
       {documents.items.length === 0 ? (
         <EmptyState
           title="No documents found"
-          description="Upload a PDF or clear the filters to see the full library."
+          description={
+            canManage
+              ? "Upload a PDF or clear the filters to see the full library."
+              : "Clear the filters to see the full library."
+          }
         >
-          <Button type="button" onClick={() => setUploadOpen(true)}>
-            Upload PDF
-          </Button>
+          {canManage && (
+            <Button type="button" onClick={() => setUploadOpen(true)}>
+              Upload PDF
+            </Button>
+          )}
         </EmptyState>
       ) : (
         <Card>
           <DocumentTable
             items={documents.items}
             knowledgeBases={knowledgeBases.items}
+            basePath={canManage ? "/admin" : "/reviewer"}
+            canManageArchive={canManage}
             onRetry={(id) =>
               void runAction(async () => {
                 await documents.retry(id);

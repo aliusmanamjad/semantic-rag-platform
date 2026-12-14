@@ -13,6 +13,7 @@
 | Refresh token rotation/reuse | D-036 tests and live Playwright | API and browser 401 retry |
 | Origin/proxy security | D-067 tests | Trusted/untrusted proxy matrix |
 | Admin routes return 401/403 | API authz tests | Full reviewer/admin role matrix |
+| Reviewer role uses only approved operations | `test_reviewer.py`; Playwright `reviewer.spec.ts`; `role-guard.test.tsx` | Re-run anon/user/reviewer/admin matrix and reviewer axe checks |
 | Web capture and ingest remain idempotent | Web unit/API tests | Replay and SHA dedupe |
 | Archive/restore preserves data | E1 migration/API/UI tests | Full migration and retrieval suite |
 | Premium UI responsive behavior | Vitest and live screenshot/axe checks | Re-run 390/1440 axe and overflow |

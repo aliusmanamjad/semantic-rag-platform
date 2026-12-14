@@ -51,7 +51,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 | FR-AUTH-01 | M | 2 | ☑ | UI complete (F3); backend register/login/logout/`me` with httpOnly cookies complete (B2) | Playwright auth validation/login/logout; Vitest auth schemas/errors/redirect; API auth tests |
 | FR-AUTH-02 | M | 2 | ☑ | argon2id `PasswordManager` with configurable cost and minimum length (B2) | Unit password hashing test |
 | FR-AUTH-03 | M | 2 | ☑ | Access JWT + hashed opaque refresh, family revocation on logout (B2); D-036 adds rate-limited `/auth/refresh` rotation in one family, row-locked reuse detection with family revocation, and browser 401 retry without reading cookies | API `test_refresh_rotates_tokens_in_one_family`, `test_refresh_reuse_revokes_entire_family`, `test_refresh_requires_cookie`, `test_refresh_is_rate_limited`, `test_cross_origin_refresh_is_rejected`; Vitest `client.test.ts` retry/no-retry cases and `stream.test.ts` unauthorized stream retry; Playwright mock expiry recovery |
-| FR-AUTH-04 | M | 2 | ☑ | `require_admin` and SQL-level KB visibility; 404 for foreign resources (B2) | API authz matrix (anon/user/admin) |
+| FR-AUTH-04 | M | 2 | ☑ | `require_admin` (management), `require_reviewer`/`ReviewerDep` (admin+reviewer) and SQL-level KB visibility; reviewer reads/decisions/reprocess/retry allowed, management denied; 404 for foreign resources (B2, D-078) | API authz matrix (anon/user/admin/reviewer); `test_reviewer.py` deny matrix and role assignment |
 | FR-AUTH-05 | M | 2 | ☑ | CLI `create-admin` prompts; registration grants only `user`; no default credentials (B2) | CLI smoke; API role assertion |
 | FR-AUTH-06 | M | 2 | ☑ | Redis fixed-window limiter on auth routes, fails closed (B2); limiter identity uses the direct peer unless the proxy is allow-listed (D-067) | API rate-limit test; unit limiter test; `test_proxy.py::test_client_ip_honours_forwarded_only_when_trusted` |
 | FR-AUTH-07 | F | 2 | ☐ | Future scope (email verification/reset/MFA/SSO) | — |
@@ -84,7 +84,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 | AC-08 | Answer eval `injection-in-evidence` asserts chunk text is inside the delimited evidence section and cannot alter trusted instructions | ☑ |
 | AC-09 | `test_public_chat_uses_public_kb_only` proves a private KB chunk is not a public source; live `public chat streams a citation and isolates sessions` proves a second browser session has no transcript | ☑ |
 | AC-10 | `test_conversation_is_owner_scoped` asserts 404 for foreign get/messages/delete | ☑ |
-| AC-11 | API authz tests assert 401 for anonymous and 403 for users on admin routes | ☑ |
+| AC-11 | API authz tests assert 401 for anonymous and 403 for users on admin routes; `test_reviewer.py` asserts 401/403/200 for reviewer routes and 403 on reviewer-denied management actions | ☑ |
 | AC-12 | `test_rag_chat_streams_grounded_answer_and_persists_messages`, `test_llm_failure_streams_error_and_incomplete_message` and `test_disconnect_persists_incomplete_assistant_message` pass; live `authenticated chat streams, cites, follows up and persists` proves persistence across reload. X1 live Q1/Q2 persisted 4 messages and a second user got 404; no browser reload was run for the real document, explicit logout/login re-authentication is still not covered, and the DB rows were later lost | ◐ |
 | AC-13 | `test_auth_routes_are_rate_limited` and `test_rate_limiter_enforces_limit` pass; public/API-key rate limiting is wired but has no named passing limit test recorded yet | ◐ |
 | AC-14 | | ☐ |
@@ -181,7 +181,7 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 |---|---|---|---|
 | LDA-ARCH-01 | KEEP | Modular FastAPI/RAG/Next.js architecture | Preserve; no greenfield rewrite |
 | LDA-PUBLIC-01 | TWEAK / EXTEND | `/public/chat`, public sessions, public-KB SQL filtering | Controlled LDA public shell and public KB deployment |
-| LDA-REVIEW-01 | ADD | Existing admin duplicate/document/audit pages | Separate reviewer role and least-privilege operations portal |
+| LDA-REVIEW-01 | DONE (2026-12-14) | Separate `reviewer` role; reviewer portal for overview, documents, duplicates and audit; reviewers can reprocess/retry/decide but cannot upload, ingest, archive, restore, manage KBs/users/API keys (D-078) | Backend `test_reviewer.py` (4 passed); Alembic `e7b8c9d0a1f2` down/up/`check`; reviewer frontend routes, 88 Vitest tests and Playwright `reviewer.spec.ts` 3/3 with axe |
 | LDA-ADMIN-01 | KEEP / EXTEND | Admin dashboard, KB, document, duplicate, audit, API-key UI/API | Preserve and add only approved CRUD/filter capabilities |
 | LDA-DOC-01 | KEEP / EXTEND | Upload, archive/restore, web ingest, duplicate review, processing detail | Add only explicitly approved purge/replace/user lifecycle scope |
 | LDA-CHAT-01 | ADD | Own-conversation chat with citations and persistence | Add transcript review, chat filtration, FAQ capture/approval |

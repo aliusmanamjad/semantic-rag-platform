@@ -24,7 +24,7 @@ export type PublicSessionPayload = z.infer<typeof publicSessionSchema>;
 export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
-  role: z.enum(["admin", "user"]),
+  role: z.enum(["admin", "reviewer", "user"]),
   is_active: z.boolean(),
   created_at: z.string(),
 });

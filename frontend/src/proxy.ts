@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // UX-only guards. The backend re-authorizes every request (NFR-SEC-01); cookie
 // presence is not proof of a valid session and is never used for authorization.
-const protectedPaths = ["/dashboard", "/chat", "/admin", "/api-info"];
+const protectedPaths = ["/dashboard", "/chat", "/admin", "/reviewer", "/api-info"];
 const guestPaths = ["/login", "/register"];
 
 export function proxy(request: NextRequest) {
@@ -30,6 +30,7 @@ export const config = {
     "/dashboard/:path*",
     "/chat/:path*",
     "/admin/:path*",
+    "/reviewer/:path*",
     "/api-info/:path*",
     "/login",
     "/register",

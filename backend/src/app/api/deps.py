@@ -16,6 +16,7 @@ from app.core.proxy import (
 )
 from app.core.rate_limit import RateLimiter, client_ip, parse_rate_limit
 from app.core.security import PasswordManager, TokenManager
+from app.db.enums import STAFF_ROLES
 from app.db.models.auth import User
 from app.db.session import get_session
 from app.services.access import AccessContext
@@ -169,6 +170,16 @@ def require_admin(user: UserDep) -> User:
 
 
 AdminDep = Annotated[User, Depends(require_admin)]
+
+
+def require_reviewer(user: UserDep) -> User:
+    """Allow administrators and reviewers; ordinary users stay excluded."""
+    if user.role not in STAFF_ROLES:
+        raise ForbiddenError("Reviewer access is required.")
+    return user
+
+
+ReviewerDep = Annotated[User, Depends(require_reviewer)]
 
 
 def access_context(user: UserDep) -> AccessContext:

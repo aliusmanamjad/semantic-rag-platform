@@ -45,7 +45,7 @@ export function UserTable({ items, currentUserId, onEdit }: Props) {
               </TableCell>
               <TableCell>
                 <Badge variant={item.role === "admin" ? "default" : "secondary"}>
-                  {item.role === "admin" ? "Admin" : "User"}
+                  {item.role === "admin" ? "Admin" : item.role === "reviewer" ? "Reviewer" : "User"}
                 </Badge>
               </TableCell>
               <TableCell>

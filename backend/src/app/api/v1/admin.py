@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import AdminDep, admin_service_dependency
+from app.api.deps import AdminDep, ReviewerDep, admin_service_dependency
 from app.schemas.admin import AdminStats, AuditLogPage, UserPage, UserPatch
 from app.schemas.auth import UserRead
 from app.services.admin import AdminService
@@ -17,8 +17,8 @@ LimitDep = Annotated[int, Query(ge=1, le=100)]
 
 
 @router.get("/admin/stats", response_model=AdminStats, summary="Administrative statistics")
-def get_admin_stats(admin: AdminDep, service: ServiceDep) -> AdminStats:
-    _ = admin
+def get_admin_stats(reviewer: ReviewerDep, service: ServiceDep) -> AdminStats:
+    _ = reviewer
     return service.stats()
 
 
@@ -42,12 +42,12 @@ def update_user(
 
 @router.get("/audit-logs", response_model=AuditLogPage, summary="List audit events")
 def list_audit_logs(
-    admin: AdminDep,
+    reviewer: ReviewerDep,
     service: ServiceDep,
     limit: LimitDep = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     action: Annotated[str | None, Query(max_length=64)] = None,
     target: Annotated[str | None, Query(max_length=64)] = None,
 ) -> AuditLogPage:
-    _ = admin
+    _ = reviewer
     return service.audit_logs(limit, offset, action=action, target=target)

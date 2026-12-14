@@ -53,42 +53,42 @@ interface StatItem {
   urgent?: boolean;
 }
 
-function statItems(stats: AdminStats): StatItem[] {
+function statItems(stats: AdminStats, basePath: string): StatItem[] {
   return [
     {
       label: "Documents",
       value: stats.documents_total,
       hint: "Total in the library",
       icon: FileText,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
     {
       label: "Indexed",
       value: stats.documents_indexed,
       hint: "Ready for retrieval",
       icon: ShieldCheck,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
     {
       label: "OCR required",
       value: stats.ocr_required,
       hint: "Needs OCR processing",
       icon: ScanText,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
     {
       label: "Duplicate candidates",
       value: stats.duplicate_candidates,
       hint: "Awaiting review",
       icon: Copy,
-      href: "/admin/duplicates",
+      href: `${basePath}/duplicates`,
     },
     {
       label: "Failed jobs",
       value: stats.failed_jobs,
       hint: "Need attention",
       icon: AlertTriangle,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
       urgent: stats.failed_jobs > 0,
     },
     {
@@ -96,14 +96,14 @@ function statItems(stats: AdminStats): StatItem[] {
       value: stats.chunks,
       hint: "Indexed text chunks",
       icon: Layers,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
     {
       label: "Embeddings",
       value: stats.embeddings,
       hint: "Vectors in pgvector",
       icon: Boxes,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
   ];
 }
@@ -143,11 +143,11 @@ function Meter({
   );
 }
 
-export function AdminDashboard() {
+export function AdminDashboard({ basePath = "/admin" }: { basePath?: string }) {
   const stats = useQuery({ ...apiQueries.adminStats(), refetchInterval: 30_000 });
 
   if (stats.isPending || stats.data === undefined) {
-    return <LoadingState label="Loading admin stats…" />;
+    return <LoadingState label="Loading stats…" />;
   }
   if (stats.error !== null) {
     return (
@@ -169,17 +169,17 @@ export function AdminDashboard() {
     data.failed_jobs > 0 && {
       label: "Failed processing jobs",
       count: data.failed_jobs,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
     data.duplicate_candidates > 0 && {
       label: "Duplicates awaiting review",
       count: data.duplicate_candidates,
-      href: "/admin/duplicates",
+      href: `${basePath}/duplicates`,
     },
     data.ocr_required > 0 && {
       label: "Documents needing OCR",
       count: data.ocr_required,
-      href: "/admin/documents",
+      href: `${basePath}/documents`,
     },
   ].filter((item): item is { label: string; count: number; href: string } => Boolean(item));
 
@@ -192,7 +192,7 @@ export function AdminDashboard() {
         <h2 id="admin-stats-heading" className="sr-only">
           Processing statistics
         </h2>
-        {statItems(data).map((item) => (
+        {statItems(data, basePath).map((item) => (
           <Link key={item.label} href={item.href} className="group block rounded-card">
             <Card className="h-full transition-colors group-hover:border-primary/50">
               <CardHeader className="gap-2">

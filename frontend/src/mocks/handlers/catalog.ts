@@ -335,7 +335,9 @@ export const catalogHandlers = [
     const user = users.find((item) => item.id === String(params.user_id));
     if (user === undefined) return notFound("User");
     const body = (await request.json()) as { role?: User["role"]; is_active?: boolean };
-    if (body.role === "admin" || body.role === "user") user.role = body.role;
+    if (body.role === "admin" || body.role === "reviewer" || body.role === "user") {
+      user.role = body.role;
+    }
     if (typeof body.is_active === "boolean") user.is_active = body.is_active;
     recordAudit("USER_UPDATED", user.email);
     return HttpResponse.json(user);

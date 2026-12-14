@@ -7,6 +7,10 @@ describe("user access schema", () => {
     expect(userAccessSchema.safeParse({ role: "user", status: "paused" }).success).toBe(false);
   });
 
+  it("accepts the reviewer role", () => {
+    expect(userAccessSchema.safeParse({ role: "reviewer", status: "active" }).success).toBe(true);
+  });
+
   it("maps the form status to the API active flag", () => {
     expect(toUserPatch({ role: "admin", status: "active" })).toEqual({
       role: "admin",

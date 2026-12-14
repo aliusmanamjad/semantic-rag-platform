@@ -62,6 +62,20 @@ describe("WebCaptureCard", () => {
     await waitFor(() => expect(state.ingest).toHaveBeenCalledWith("kb-1"));
   });
 
+  it("shows the capture without an ingest control in read-only mode", () => {
+    state.summary = summary;
+    state.isLoading = false;
+    state.error = null;
+    render(<WebCaptureCard knowledgeBases={knowledgeBases} readOnly />);
+
+    expect(screen.getByText("https://lda.gop.pk")).toBeInTheDocument();
+    expect(screen.getByText("One Window Application Forms")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /add corpus to library/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Add to knowledge base")).toBeNull();
+  });
+
   it("explains how to create a capture when none exists", () => {
     state.summary = { available: false, page_count: 0, document_count: 0, documents: [] };
     state.isLoading = false;

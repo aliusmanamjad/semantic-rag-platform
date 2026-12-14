@@ -64,8 +64,8 @@ class DocumentService:
             Document.kb_id.in_(visible_kb_ids(self._session, context))
         )
         if include_archived:
-            if not context.is_admin:
-                raise ForbiddenError("Archived documents are admin-only.")
+            if not context.is_staff:
+                raise ForbiddenError("Archived documents are restricted to staff.")
         else:
             statement = statement.where(Document.archived_at.is_(None))
         if kb_id is not None:
@@ -114,7 +114,7 @@ class DocumentService:
         return document
 
     def detail(self, context: AccessContext, doc_id: uuid.UUID) -> DocumentDetail:
-        document = self._visible_document(context, doc_id, include_archived=context.is_admin)
+        document = self._visible_document(context, doc_id, include_archived=context.is_staff)
         versions = self._session.scalars(
             select(DocumentVersion)
             .where(DocumentVersion.document_id == document.id)
@@ -148,7 +148,7 @@ class DocumentService:
         )
 
     def versions(self, context: AccessContext, doc_id: uuid.UUID) -> list[DocumentVersionRead]:
-        document = self._visible_document(context, doc_id, include_archived=context.is_admin)
+        document = self._visible_document(context, doc_id, include_archived=context.is_staff)
         rows = self._session.scalars(
             select(DocumentVersion)
             .where(DocumentVersion.document_id == document.id)
@@ -157,7 +157,7 @@ class DocumentService:
         return [DocumentVersionRead.model_validate(row) for row in rows]
 
     def jobs(self, context: AccessContext, doc_id: uuid.UUID) -> list[ProcessingJobRead]:
-        document = self._visible_document(context, doc_id, include_archived=context.is_admin)
+        document = self._visible_document(context, doc_id, include_archived=context.is_staff)
         rows = self._session.scalars(
             select(ProcessingJob)
             .where(
@@ -172,8 +172,8 @@ class DocumentService:
     def _visible_document(
         self, context: AccessContext, doc_id: uuid.UUID, *, include_archived: bool = False
     ) -> Document:
-        if include_archived and not context.is_admin:
-            raise ForbiddenError("Archived documents are admin-only.")
+        if include_archived and not context.is_staff:
+            raise ForbiddenError("Archived documents are restricted to staff.")
         statement = select(Document).where(
             Document.id == doc_id,
             Document.kb_id.in_(visible_kb_ids(self._session, context)),

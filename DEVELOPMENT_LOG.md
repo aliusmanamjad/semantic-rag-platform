@@ -581,7 +581,19 @@
 - Frontend: `eslint`, `tsc --noEmit`, `prettier --check`, `vitest run` (30 files / **81 tests**) and `next build` (17 routes) — pass.
 - Repository state after the baseline commit — clean; no generated `.pytest-results.xml` committed.
 
-**Known issues:** D-069 remains proposed and unimplemented. The real answer eval was added in the baseline but not run (no report exists); it needs a live API and credentials (`REAL_ANSWER_EVAL=1`). Playwright was not re-run in Sprint 0, and live `/ready` was not re-run because Ollama was not running; the prior gate evidence remains the record. Reviewer permissions and the Sprint 1 authorization matrix are still unresolved.
+**Known issues:** D-069 remains proposed and unimplemented. The real answer eval was added in the baseline but not run (no report exists); it needs a live API and credentials (`REAL_ANSWER_EVAL=1`). Playwright was not re-run in Sprint 0, and live `/ready` was not re-run because Ollama was not running; the prior gate evidence remains the record.
 
-**Gate status:** Sprint 0 is complete. Sprint 1 (reviewer role and portal separation) is **not started** and waits for owner approval of the reviewer scope and authorization matrix. No MVP or production-readiness claim is made.
+**Gate status:** Sprint 0 is complete. Sprint 1 (reviewer role and portal separation) is implemented and is at the browser-verification gate.
+
+## 2026-12-11 - Sprint 1: reviewer role and operations portal
+
+**Completed:** added the `reviewer` role through migration `e7b8c9d0a1f2`, widened SQL role authorization to share staff document/audit read scope while preserving least-privilege management boundaries, and added `/reviewer` routes for overview, documents, duplicates and audit. Reviewer-only actions include reprocess, retry and duplicate decisions; upload, inbox scan, web ingest, archive, restore, knowledge-base CRUD, user management and API-key management remain admin-only.
+
+**Files:** migration `e7b8c9d0a1f2`, backend reviewer dependencies/routes/tests, reviewer frontend route group/components and mock-role fixtures.
+
+**Fixes during reviewer verification:** applied the reviewer migration to the development database; added reviewer-aware mock login, reviewer fixture data and reviewer Playwright coverage for route guarding, review actions, admin-route blocking and axe checks.
+
+**Verification:** backend Ruff/format/mypy/Alembic checks pass; the full backend suite passes on disposable `rag_test` (185 passed, 2 opt-in skips, including 4 reviewer authz/action tests); migration `e7b8c9d0a1f2` downgrade→upgrade→`alembic check` is clean. Frontend lint/typecheck/build and 88 Vitest tests pass. Reviewer mock Playwright coverage passes 3/3 for the session guard, least-privilege review actions and axe checks. The development database is at migration head `e7b8c9d0a1f2`.
+
+**Known issues:** the real review UI has not yet received a live-backend Playwright run (mock API only). Manual WCAG 2.1 AA validation remains outside automated axe evidence. D-069 remains proposed and unimplemented.
 

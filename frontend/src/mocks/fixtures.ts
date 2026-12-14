@@ -32,9 +32,17 @@ export const mockOtherUser: User = {
   created_at: timestamp,
 };
 
+export const mockReviewerUser: User = {
+  id: "00000000-0000-4000-8000-000000000003",
+  email: "reviewer@example.invalid",
+  role: "reviewer",
+  is_active: true,
+  created_at: timestamp,
+};
+
 // The signed-in admin is intentionally first so the mock UI can prove that
 // self-edit is disabled while other accounts remain editable.
-export const mockUsers: User[] = [mockUser, mockOtherUser];
+export const mockUsers: User[] = [mockUser, mockReviewerUser, mockOtherUser];
 
 export const mockKnowledgeBases: KnowledgeBase[] = [
   {

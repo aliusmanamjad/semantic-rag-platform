@@ -105,6 +105,11 @@ def admin_user(api: tuple[FastAPI, TestClient], test_settings: Settings) -> User
 
 
 @pytest.fixture
+def reviewer_user(api: tuple[FastAPI, TestClient], test_settings: Settings) -> User:
+    return _create_user(api[0], "reviewer@example.com", UserRole.REVIEWER, test_settings)
+
+
+@pytest.fixture
 def regular_user(api: tuple[FastAPI, TestClient], test_settings: Settings) -> User:
     return _create_user(api[0], "user@example.com", UserRole.USER, test_settings)
 

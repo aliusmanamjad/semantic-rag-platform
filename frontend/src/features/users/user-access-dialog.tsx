@@ -81,6 +81,7 @@ export function UserAccessDialog({ open, onOpenChange, initial, onSave }: Props)
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="user">User</SelectItem>
+                    <SelectItem value="reviewer">Reviewer</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
                   </SelectContent>
                 </Select>

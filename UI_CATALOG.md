@@ -18,6 +18,11 @@
 | `/admin/users` | Yes | Add full CRUD only after authz contract approval |
 | `/admin/audit` | Yes | Keep; extend filters and reviewer visibility rules |
 | `/admin/api-keys` | Yes | Keep admin-only |
+| `/reviewer` | Implemented | Review overview with processing totals and shortcuts |
+| `/reviewer/documents` | Implemented | Read all KBs/documents; reprocess/retry; no upload/scan/archive |
+| `/reviewer/documents/[doc_id]` | Implemented | Versions, jobs, extractions, provenance; no archive/restore |
+| `/reviewer/duplicates` | Implemented | Approve/reject duplicate candidates |
+| `/reviewer/audit` | Implemented | Read-only audit log with filters |
 | `/design-system` | Yes | Expand only for portal/reviewer tokens and components |
 
 ## Proposed experience separation
@@ -35,9 +40,10 @@
 
 ### Reviewer and operations portal
 
-- Reuse existing `(admin)` layout and shadcn primitives.
-- Proposed routes should be under a reviewer-safe route group, not mixed with admin-only components.
-- Initial scope: document status, duplicates, OCR attention, processing failures, source corpus and chat review.
+- Implemented (D-078) in the `(reviewer)` route group: `/reviewer` overview, `/reviewer/documents`, `/reviewer/documents/[doc_id]`, `/reviewer/duplicates`, `/reviewer/audit`.
+- Reuses the existing shell and document/duplicate/audit feature components in reviewer mode; hides upload, inbox scan, web ingest, archive/restore and KB/user/API-key management.
+- Reviewer controls are capability-aware in the shared components (`mode`, `basePath`, `canManageArchive`, `readOnly`); the client `RoleGuard` is UX-only.
+- Initial scope delivered: document status, duplicates, processing failures (retry), source corpus read, audit visibility. OCR attention queue and chat review remain later sprints.
 
 ## Branding
 
@@ -46,7 +52,7 @@ The owner-directed baseline is to preserve the existing premium shell and curren
 ## UI risks
 
 - Route names do not communicate reviewer separation.
-- Existing role navigation is backend-guarded but UX role behavior is currently limited to admin/user.
+- Existing role navigation is backend-guarded; the reviewer UX guard is implemented but is not an authorization boundary.
 - Public chat config may remain disabled unless environment and public KB are intentionally configured.
 - Live visual checks exist for premium pages, but manual WCAG and cross-browser review remain incomplete.
 

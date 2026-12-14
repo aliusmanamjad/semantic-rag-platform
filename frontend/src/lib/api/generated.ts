@@ -578,7 +578,7 @@ export interface components {
             /** Format: email */
             email: string;
             /** @enum {string} */
-            role: "admin" | "user";
+            role: "admin" | "reviewer" | "user";
             is_active: boolean;
             /** Format: date-time */
             created_at: string;
@@ -749,7 +749,7 @@ export interface components {
         };
         UserPatch: {
             /** @enum {string} */
-            role?: "admin" | "user";
+            role?: "admin" | "reviewer" | "user";
             is_active?: boolean;
         };
         UserPage: {

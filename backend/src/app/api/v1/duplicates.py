@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import AdminDep, duplicate_service_dependency
+from app.api.deps import ReviewerDep, duplicate_service_dependency
 from app.schemas.duplicates import (
     DuplicateCandidateRead,
     DuplicateDecisionRequest,
@@ -21,12 +21,13 @@ LimitDep = Annotated[int, Query(ge=1, le=100)]
 
 @router.get("", response_model=DuplicatePage, summary="List duplicate candidates")
 def list_duplicates(
-    admin: AdminDep,
+    reviewer: ReviewerDep,
     service: ServiceDep,
     status: str | None = None,
     limit: LimitDep = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> DuplicatePage:
+    _ = reviewer
     return service.list(status, limit, offset)
 
 
@@ -38,7 +39,7 @@ def list_duplicates(
 def decide_duplicate(
     candidate_id: uuid.UUID,
     payload: DuplicateDecisionRequest,
-    admin: AdminDep,
+    reviewer: ReviewerDep,
     service: ServiceDep,
 ) -> DuplicateCandidateRead:
-    return service.decide(candidate_id, payload, admin.id)
+    return service.decide(candidate_id, payload, reviewer.id)

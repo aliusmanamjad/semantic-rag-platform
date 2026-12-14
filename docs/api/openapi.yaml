@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Semantic RAG Platform API
   version: 0.1.0
-  description: Provisional UI contract (D-020). Backend Phases 1-7 implement these paths.
+  description: Provisional UI contract (D-020). Backend Phases 1-7 implement these paths. Roles are `admin`, `reviewer` and `user`; reviewer read/action routes accept admin too.
 servers:
   - url: /
 tags:
@@ -657,7 +657,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
-        role: { type: string, enum: [admin, user] }
+        role: { type: string, enum: [admin, reviewer, user] }
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
     RegisterRequest:
@@ -837,7 +837,7 @@ components:
     UserPatch:
       type: object
       properties:
-        role: { type: string, enum: [admin, user] }
+        role: { type: string, enum: [admin, reviewer, user] }
         is_active: { type: boolean }
     UserPage:
       type: object

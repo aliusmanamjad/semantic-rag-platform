@@ -19,6 +19,21 @@ describe("F6 admin page schemas", () => {
     });
     expect(valid.success).toBe(true);
 
+    expect(
+      userPageSchema.safeParse({
+        ...page,
+        items: [
+          {
+            id: "user-2",
+            email: "reviewer@example.invalid",
+            role: "reviewer",
+            is_active: true,
+            created_at: "2026-11-29T10:00:00Z",
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
     const invalid = userPageSchema.safeParse({
       ...page,
       items: [

@@ -47,6 +47,11 @@ export function SessionStatus() {
           <Link href="/admin">Admin console</Link>
         </Button>
       )}
+      {user.role === "reviewer" && (
+        <Button asChild size="sm" variant="ghost">
+          <Link href="/reviewer">Review console</Link>
+        </Button>
+      )}
       <span className="hidden text-xs text-muted-foreground sm:inline">
         Signed in as {user.email}
       </span>

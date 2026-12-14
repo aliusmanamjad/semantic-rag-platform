@@ -72,11 +72,23 @@ describe("SessionStatus", () => {
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
   });
 
-  it("does not present the admin shortcut to ordinary users", () => {
+  it("offers a review console shortcut to reviewers", () => {
+    mockedUseSession.mockReturnValue(sessionState({ ...adminUser, role: "reviewer" }));
+    renderStatus();
+
+    expect(screen.getByRole("link", { name: "Review console" })).toHaveAttribute(
+      "href",
+      "/reviewer",
+    );
+    expect(screen.queryByRole("link", { name: "Admin console" })).toBeNull();
+  });
+
+  it("does not present staff shortcuts to ordinary users", () => {
     mockedUseSession.mockReturnValue(sessionState({ ...adminUser, role: "user" }));
     renderStatus();
 
     expect(screen.queryByRole("link", { name: "Admin console" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Review console" })).toBeNull();
     expect(screen.getByText("Signed in as admin@example.invalid")).toBeVisible();
   });
 });

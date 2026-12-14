@@ -21,6 +21,8 @@ interface Props {
   onReprocess: (id: string) => void;
   onArchive: (id: string) => void;
   onRestore: (id: string) => void;
+  basePath?: string;
+  canManageArchive?: boolean;
 }
 
 export function DocumentTable({
@@ -30,6 +32,8 @@ export function DocumentTable({
   onReprocess,
   onArchive,
   onRestore,
+  basePath = "/admin",
+  canManageArchive = true,
 }: Props) {
   const names = new Map(knowledgeBases.map((item) => [item.id, item.name]));
   return (
@@ -80,7 +84,7 @@ export function DocumentTable({
             </TableCell>
             <TableCell className="space-x-2 text-right">
               <Button asChild size="sm" variant="outline">
-                <Link href={`/admin/documents/${encodeURIComponent(item.id)}`}>View</Link>
+                <Link href={`${basePath}/documents/${encodeURIComponent(item.id)}`}>View</Link>
               </Button>
               {item.archived_at === undefined || item.archived_at === null ? (
                 <>
@@ -94,15 +98,17 @@ export function DocumentTable({
                       Reprocess
                     </Button>
                   )}
-                  <Button size="sm" variant="outline" onClick={() => onArchive(item.id)}>
-                    Archive
-                  </Button>
+                  {canManageArchive && (
+                    <Button size="sm" variant="outline" onClick={() => onArchive(item.id)}>
+                      Archive
+                    </Button>
+                  )}
                 </>
-              ) : (
+              ) : canManageArchive ? (
                 <Button size="sm" variant="secondary" onClick={() => onRestore(item.id)}>
                   Restore
                 </Button>
-              )}
+              ) : null}
             </TableCell>
           </TableRow>
         ))}
