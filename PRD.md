@@ -110,8 +110,10 @@ Inputs: admin upload or inbox folder. Flow: DISCOVERED → VALIDATING → EXTRAC
 | FR-CHT-01 | Conversations: create, list, get, rename, delete — owner-scoped | M |
 | FR-CHT-02 | Messages persisted with timestamps and source snapshots | M |
 | FR-CHT-03 | Streaming responses (SSE) with loading/error states | M |
-| FR-CHT-04 | Public chat: secure anonymous session, public KBs only, rate-limited, configurable on/off, session-scoped history | M |
+| FR-CHT-04 | Public chat: secure anonymous session, public KBs only, rate-limited, configurable on/off, session-scoped history; public landing/privacy entry never exposes staff routes | M |
 | FR-CHT-05 | Chat consumes the RAG service/API only; no retrieval logic in frontend | M |
+
+**Public portal note (2026-12-14):** Sprint 2 adds the `/public` LDA landing page, `/public/privacy` notice and suggested questions on `/public/chat`, reusing the premium shell with controlled brand tokens (D-079). The portal exposes no administration or reviewer controls. Public chat remains public-KB-only and keeps session-scoped in-memory history; an API test proves that a private-only corpus returns `NO_EVIDENCE` without calling the model. Provisioning the LDA corpus into a public knowledge base remains a deployment step.
 
 **B7 implementation note (2026-11-29):** FR-CHT-01…04 land here. Conversation CRUD and paged messages are owner-scoped in SQL; each turn is persisted with monotonic timestamps and an answer source snapshot. SSE frames use the contract literals `token`/`sources`/`done`/`error` (D-028); an LLM error streams `error` and persists an `INCOMPLETE` assistant message, as does client disconnect. Public chat is config-gated, Redis rate-limited, resolves a hashed `pubsid` session, reads public KBs only and keeps a process-local transcript for the active session (D-027/D-029). API clients use hashed `X-API-Key` values with explicit KB grants enforced in SQL; no DB transaction spans an LLM call (D-050).
 | ID | Requirement | Pri |
@@ -139,7 +141,7 @@ Inputs: admin upload or inbox folder. Flow: DISCOVERED → VALIDATING → EXTRAC
 | NFR-PRV-01 | Retention periods configurable, not hard-coded; values pending OD-04 | M |
 | NFR-PRV-02 | Users hard-delete their own conversations | M |
 | NFR-PRV-03 | No document text, prompts, or secrets in logs at INFO | M |
-| NFR-PRV-04 | Admin UI/README states that cloud LLM config sends retrieved text off-premises | M |
+| NFR-PRV-04 | Admin UI/README and the public portal privacy page state that a configured model provider may receive retrieved text off-premises | M |
 
 ## 16. Security
 | ID | Requirement | Pri |
@@ -154,7 +156,7 @@ Premium SaaS look (tokens, typography, rounded cards, subtle gradients/shadows),
 
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-UI-01 | Pages: login, register, admin dashboard, document library, upload, processing monitor, duplicate review, document details, user management, user dashboard, chat, public chatbot, API info | M |
+| FR-UI-01 | Pages: login, register, admin dashboard, document library, upload, processing monitor, duplicate review, document details, user management, user dashboard, chat, public LDA portal and privacy notice, public chatbot, reviewer overview/documents/duplicates/audit, API info | M |
 | FR-UI-02 | No success message before backend processing completes; show OCR/duplicate/indexing status | M |
 | FR-UI-03 | Chat: collapsible sidebar, rename/delete, citations, copy answer, streaming, empty/loading/error states | M |
 | FR-UI-04 | Light/dark theme | S |

@@ -245,6 +245,25 @@ def test_public_chat_uses_public_kb_only(
     assert sources[0]["chunk_id"] != str(chunk_id)
 
 
+def test_public_chat_short_circuits_without_public_evidence(
+    api: tuple[FastAPI, TestClient],
+    test_settings: Settings,
+    llm_provider: FakeLlmProvider,
+) -> None:
+    app, client = api
+    app.state.settings.public_chat_enabled = True
+    _seed_indexed_doc(app, test_settings, "PrivateOnlyKB", KBAccessLevel.PRIVATE)
+
+    assert client.post("/api/v1/public/sessions").status_code == 201
+    response = client.post("/api/v1/public/chat", json={"question": "immutably"})
+
+    assert response.status_code == 200, response.text
+    answer = _answer(_events(response))
+    assert answer["evidence_level"] == "NO_EVIDENCE"
+    assert answer["sources"] == []
+    assert llm_provider.calls == []
+
+
 def test_api_client_key_is_scoped_and_revocable(
     api: tuple[FastAPI, TestClient], admin_user: User, sign_in, test_settings: Settings
 ) -> None:

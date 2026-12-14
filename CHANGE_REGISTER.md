@@ -4,7 +4,7 @@ No implementation work is authorized by this audit. Items below are proposed min
 
 | ID | Requirement | Necessity | Impact | Category | Scope | Approval |
 |---|---|---|---|---|---|---|
-| CH-01 | LDA-PORTAL-01 Public portal | Mandatory | High | TWEAK / EXTEND | Public shell, public chat, public KB, LDA branding | Pending design approval |
+| CH-01 | LDA-PORTAL-01 Public portal | Mandatory | High | TWEAK / EXTEND | Public shell, public chat, public KB, LDA branding | Implemented Sprint 2 (D-079): `/public` landing + privacy notice; public-KB provisioning remains deployment work |
 | CH-02 | LDA-AUTH-01 Reviewer role | Mandatory for operations separation | High | EXTEND | UserRole enum, authz, admin/reviewer routes and navigation | Implemented Sprint 1 (D-078): migration `e7b8c9d0a1f2`, `require_reviewer`, `/reviewer` portal |
 | CH-03 | LDA-OPS-01 Reviewer dashboard | Mandatory | Medium | ADD | Reviewer review queue, content status, duplicate decisions, audit visibility | Implemented Sprint 1 (D-078): `/reviewer` overview/documents/duplicates/audit |
 | CH-04 | FR-ADM-05 User CRUD | Mandatory | High | EXTEND | Admin API, users UI, migration only if role/grant fields change | Pending detailed authz matrix |

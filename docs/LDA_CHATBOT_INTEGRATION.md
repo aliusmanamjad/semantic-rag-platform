@@ -1,6 +1,6 @@
 # LDA chatbot integration
 
-v0.2 · 2026-12-10 · Status: **Corpus captured and ingestion implemented (D-072/D-073). The embeddable widget and the public LDA knowledge base are not implemented yet.**
+v0.3 · 2026-12-14 · Status: **Corpus captured and ingestion implemented (D-072/D-073); hosted portal implemented (D-079); embeddable widget and public-KB provisioning remain open.**
 
 ## 1. What the live site is
 
@@ -43,6 +43,8 @@ The proxy keeps credentials off the client, can enforce LDA-specific rate limits
 
 ### Way 3 - Hosted assistant page (fastest, lowest risk)
 Add an "Ask LDA Assistant" link (header or One Window section) to a hosted page `https://assistant.example/public/chat?kb=lda`, themed like LDA, optionally prefilled from the page the user came from. No embedding, no CORS, no script on the LDA site; the user leaves the site. Good pilot before Way 1.
+
+**Implemented (2026-12-14):** the hosted portal is `/public` (landing) with `/public/privacy` and the config-gated `/public/chat` (D-079). Set `NEXT_PUBLIC_PUBLIC_CHAT_ENABLED=true`, create a **public** knowledge base, ingest the captured corpus with `POST /api/v1/documents/web-ingest`, and link `https://<assistant-host>/public` from the LDA site. The `?kb=` prefill is not implemented; retrieval scope stays implicit in the backend (D-029).
 
 ## 4. Prerequisites before any of the three
 

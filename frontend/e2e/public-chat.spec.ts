@@ -23,6 +23,20 @@ test("mock public chat bootstraps a session and streams an answer", async ({ pag
   await expect(answer.getByLabel("Source: getting-started.pdf, page 2")).toBeVisible();
 });
 
+test("mock public chat suggests corpus questions and sends one", async ({ page }) => {
+  test.skip(!mocking, "requires mock API fixtures and the public chat flag");
+  await page.goto("/public/chat");
+  await page.getByRole("heading", { name: "Try asking" }).waitFor();
+
+  await page
+    .getByRole("button", { name: "What is the maximum building height for a commercial plot?" })
+    .click();
+
+  const answer = page.getByRole("article", { name: "Assistant message" });
+  await expect(answer).toContainText("Mock answer to");
+  await expect(page.getByRole("heading", { name: "Try asking" })).toHaveCount(0);
+});
+
 test("mock public chat has no axe violations", async ({ page }) => {
   test.skip(!mocking, "requires mock API fixtures and the public chat flag");
   await page.goto("/public/chat");

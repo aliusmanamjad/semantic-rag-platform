@@ -23,6 +23,9 @@
   --success-foreground: #ffffff;
   --warning: #b45309;
   --warning-foreground: #ffffff;
+  --brand: #0b4f8a;
+  --brand-foreground: #ffffff;
+  --brand-accent: #0f766e;
   --border: #e2e8f0;
   --input: #e2e8f0;
   --ring: #4f46e5;
@@ -53,6 +56,9 @@
   --success-foreground: #0b1120;
   --warning: #fbbf24;
   --warning-foreground: #0b1120;
+  --brand: #1d4ed8;
+  --brand-foreground: #ffffff;
+  --brand-accent: #2dd4bf;
   --border: #1e293b;
   --input: #334155;
   --ring: #818cf8;
@@ -80,6 +86,9 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-accent: var(--brand-accent);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

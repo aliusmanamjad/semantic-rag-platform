@@ -6,6 +6,8 @@
 |---|---|---|
 | `/login` | Yes | Retain premium shell; verify LDA identity |
 | `/register` | Yes | Align with premium auth shell |
+| `/public` | Implemented | LDA landing: corpus topics, example questions, privacy summary |
+| `/public/privacy` | Implemented | Session, retrieval-scope and model-provider notice |
 | `/public/chat` | Yes | Add LDA public portal entry and branding |
 | `/dashboard` | Yes | Refocus on user actions; avoid duplication with admin dashboard |
 | `/chat` | Yes | Keep as authenticated/internal chat |
@@ -29,9 +31,11 @@
 
 ### Public portal
 
-- Existing `/public/chat` becomes the public chat surface.
-- A public landing/entry screen may wrap existing public chat rather than replacing it.
-- Public navigation must expose no administration or reviewer controls.
+- Implemented (D-079) in the `(public)` route group: `/public` LDA landing, `/public/privacy` notice and the config-gated `/public/chat`.
+- Branded public header/footer reuse the premium shell and add only `--brand`/`--brand-accent` tokens; no logo asset was invented.
+- Landing presents curated corpus topics and example questions (capture counts labelled as capture, not live DB counts), trust behaviour and a privacy/model-provider summary.
+- Public navigation exposes no administration or reviewer controls; chat keeps suggested questions and session-scoped in-memory history.
+- Public-KB provisioning of the LDA corpus remains a deployment step.
 
 ### Internal administration portal
 
@@ -47,7 +51,7 @@
 
 ## Branding
 
-The owner-directed baseline is to preserve the existing premium shell and current LDA branding. LDA-specific improvements should change semantic design tokens and brand assets only, not redesign every page.
+The owner-directed baseline is to preserve the existing premium shell and current LDA branding. LDA-specific improvements should change semantic design tokens and brand assets only, not redesign every page. Sprint 2 adds only `--brand`/`--brand-foreground`/`--brand-accent` tokens plus a text wordmark (D-079).
 
 ## UI risks
 

@@ -10,6 +10,7 @@
 | Citation set is retrieved subset | B7 citation tests | Answer API/eval suite |
 | Owner conversation isolation | B7 API tests; live Playwright | Anonymous/other-user 404 matrix |
 | Public chat uses public KBs only | B7 public tests and live Playwright | Public isolation and public-KB matrix |
+| Public portal stays public-only and accessible | `public-portal.test.tsx`; Playwright `public-portal.spec.ts` | Re-run 375/1280 axe and no staff links |
 | Refresh token rotation/reuse | D-036 tests and live Playwright | API and browser 401 retry |
 | Origin/proxy security | D-067 tests | Trusted/untrusted proxy matrix |
 | Admin routes return 401/403 | API authz tests | Full reviewer/admin role matrix |

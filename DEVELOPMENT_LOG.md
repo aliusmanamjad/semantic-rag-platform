@@ -597,3 +597,13 @@
 
 **Known issues:** the real review UI has not yet received a live-backend Playwright run (mock API only). Manual WCAG 2.1 AA validation remains outside automated axe evidence. D-069 remains proposed and unimplemented.
 
+## 2026-12-14 - Sprint 2: public LDA portal
+
+**Completed:** added the `/public` LDA landing page and `/public/privacy` notice in the existing `(public)` route group, plus a branded public header/footer and suggested corpus questions on `/public/chat` (D-079). The landing presents the captured corpus as curated topics with example questions and capture counts (30 pages / 39 downloads / 34 One Window forms), states that only public-KB sources are answerable, exposes no administration or reviewer controls, and links to the assistant only when `NEXT_PUBLIC_PUBLIC_CHAT_ENABLED` is on. Branding adds only `--brand`/`--brand-foreground`/`--brand-accent` tokens; no page was redesigned.
+
+**Files:** `frontend/src/features/public-portal/*`, `frontend/src/app/(public)/public/page.tsx`, `frontend/src/app/(public)/public/privacy/page.tsx`, `frontend/src/app/(public)/layout.tsx`, `frontend/src/features/chat/public-chat-view.tsx`, `frontend/src/components/layout/app-shell.tsx` (optional footer), `frontend/src/app/globals.css`, `frontend/e2e/public-portal.spec.ts`, `backend/tests/api/test_b7_chat.py`.
+
+**Verification:** backend 186 passed / 2 opt-in skips on disposable `rag_test`, including the new public no-evidence short-circuit test (private-only corpus returns `NO_EVIDENCE`, no sources, zero LLM calls). Frontend typecheck, lint, prettier and 32 Vitest files / 92 tests pass; `next build` emits 23 routes including `/public` and `/public/privacy`. Mock Playwright `public-portal.spec.ts` passes 4/4 (no staff links, assistant entry, privacy disclosure, responsive 375/1280 + axe) and `public-chat.spec.ts` passes with the new suggested-question flow.
+
+**Known issues:** the LDA corpus has not been provisioned into a public knowledge base in this environment, so the live public assistant has no corpus to answer from until an admin creates the public KB and runs web ingestion. The landing intentionally shows capture counts, not live database counts. D-069 remains proposed and unimplemented.
+
