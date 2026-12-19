@@ -9,6 +9,9 @@ import { adminErrorMessage } from "@/features/admin/errors";
 import { documentStatusLabel } from "./status";
 import { DocumentStatusBadge } from "./status-badge";
 import { ExtractionTable, JobTable, VersionTable } from "./document-detail-sections";
+import { OcrAttentionCard } from "./ocr-attention-card";
+import { PipelinePanel } from "./pipeline-panel";
+import { SourceProvenance } from "./source-provenance";
 import { useDocumentDetail } from "./use-document-detail";
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
@@ -47,7 +50,7 @@ export function DocumentDetailView({
     );
   }
 
-  const { document, versions, jobs, page_extractions: extractions } = controller.detail;
+  const { document, provenance, versions, jobs, page_extractions: extractions } = controller.detail;
   const run = async (action: () => Promise<unknown>) => {
     setActionError(null);
     try {
@@ -173,6 +176,33 @@ export function DocumentDetailView({
           </div>
         </CardContent>
       </Card>
+
+      <SourceProvenance provenance={provenance} />
+
+      <section aria-labelledby="pipeline-heading" className="space-y-3">
+        <h2 id="pipeline-heading" className="text-lg font-semibold">
+          Semantic-RAG pipeline
+        </h2>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Processing steps</CardTitle>
+            <CardDescription>
+              Live status from the processing jobs, plus the active RAG configuration. Refreshes
+              while the document is in flight.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PipelinePanel jobs={jobs} status={document.status} />
+          </CardContent>
+        </Card>
+      </section>
+
+      <section aria-labelledby="ocr-attention-heading" className="space-y-3">
+        <h2 id="ocr-attention-heading" className="text-lg font-semibold">
+          OCR attention
+        </h2>
+        <OcrAttentionCard pages={extractions} />
+      </section>
 
       <section aria-labelledby="versions-heading" className="space-y-3">
         <h2 id="versions-heading" className="text-lg font-semibold">

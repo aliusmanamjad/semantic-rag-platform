@@ -35,9 +35,7 @@ class DuplicateService:
             statement.order_by(DuplicateCandidate.created_at.desc()).limit(limit).offset(offset)
         ).all()
         return DuplicatePage(
-            items=[
-                self._to_read(candidate, source, matched) for candidate, source, matched in rows
-            ],
+            items=[self._to_read(*row) for row in rows],
             total=total,
             limit=limit,
             offset=offset,
@@ -82,8 +80,7 @@ class DuplicateService:
         self._session.commit()
         if enqueue_chunk:
             self._queue.enqueue(candidate.source_version_id, JobStep.CHUNK)
-        source, matched = self._titles(candidate)
-        return self._to_read(candidate, source, matched)
+        return self._to_read(*self._context(candidate))
 
     def _finalize_source(self, version_id: uuid.UUID) -> bool:
         """Move the source out of review once all of its candidates are decided.
@@ -124,13 +121,33 @@ class DuplicateService:
         self._session.expire(document, ["status"])
         return target is DocumentStatus.APPROVED
 
-    def _candidate_query(self) -> Select[tuple[DuplicateCandidate, str, str]]:
+    def _candidate_query(
+        self,
+    ) -> Select[
+        tuple[
+            DuplicateCandidate,
+            uuid.UUID,
+            uuid.UUID,
+            str,
+            str,
+            str | None,
+            str | None,
+        ]
+    ]:
         source_version = orm.aliased(DocumentVersion)
         matched_version = orm.aliased(DocumentVersion)
         source_document = orm.aliased(Document)
         matched_document = orm.aliased(Document)
         return (
-            select(DuplicateCandidate, source_document.title, matched_document.title)
+            select(
+                DuplicateCandidate,
+                source_document.id,
+                matched_document.id,
+                source_document.title,
+                matched_document.title,
+                source_document.source_url,
+                matched_document.source_url,
+            )
             .join(source_version, DuplicateCandidate.source_version_id == source_version.id)
             .join(matched_version, DuplicateCandidate.matched_version_id == matched_version.id)
             .join(source_document, source_version.document_id == source_document.id)
@@ -141,16 +158,38 @@ class DuplicateService:
             )
         )
 
-    def _titles(self, candidate: DuplicateCandidate) -> tuple[str, str]:
-        row = self._session.execute(
+    def _context(
+        self, candidate: DuplicateCandidate
+    ) -> tuple[
+        DuplicateCandidate,
+        uuid.UUID,
+        uuid.UUID,
+        str,
+        str,
+        str | None,
+        str | None,
+    ]:
+        return self._session.execute(
             self._candidate_query().where(DuplicateCandidate.id == candidate.id)
         ).one()
-        return row[1], row[2]
 
     @staticmethod
     def _to_read(
-        candidate: DuplicateCandidate, source: str, matched: str
+        candidate: DuplicateCandidate,
+        source_document_id: uuid.UUID,
+        matched_document_id: uuid.UUID,
+        source_title: str,
+        matched_title: str,
+        source_url: str | None,
+        matched_url: str | None,
     ) -> DuplicateCandidateRead:
         return DuplicateCandidateRead.model_validate(candidate).model_copy(
-            update={"source_title": source, "matched_title": matched}
+            update={
+                "source_document_id": source_document_id,
+                "matched_document_id": matched_document_id,
+                "source_title": source_title,
+                "matched_title": matched_title,
+                "source_url": source_url,
+                "matched_url": matched_url,
+            }
         )

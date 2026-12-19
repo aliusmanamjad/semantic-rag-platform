@@ -10,7 +10,9 @@ for (const viewport of viewports) {
   test(`shell fits ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Semantic RAG Platform" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Lahore Development Authority AI Assistant" }),
+    ).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

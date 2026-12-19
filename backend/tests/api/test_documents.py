@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.db.enums import DocumentStatus, JobStatus, JobStep, KBAccessLevel, PageClass
 from app.db.models.audit import AuditLog
-from app.db.models.auth import User
+from app.db.models.auth import User, UserKbAccess
 from app.db.models.catalog import (
     Document,
     DocumentVersion,
@@ -20,6 +20,7 @@ from app.db.models.catalog import (
     PageExtraction,
     ProcessingJob,
 )
+from app.db.models.rag import Chunk
 
 PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
 
@@ -115,6 +116,18 @@ def test_document_visibility_and_detail_shape(
                 method="PYMUPDF",
                 char_count=12,
             )
+        )
+        session.commit()
+
+    sign_in(regular_user.email)
+    before = client.get("/api/v1/documents")
+    assert before.status_code == 200
+    assert str(shared_doc["id"]) not in {item["id"] for item in before.json()["items"]}
+
+    sign_in(admin_user.email)
+    with app.state.session_factory() as session:
+        session.add(
+            UserKbAccess(user_id=regular_user.id, kb_id=shared_id, granted_by=admin_user.id)
         )
         session.commit()
 
@@ -274,16 +287,83 @@ def test_inbox_scan_only_enqueues_stable_pdfs(
     young.write_bytes(PDF_BYTES)
     partial = test_settings.inbox_dir / "copy.part"
     partial.write_bytes(PDF_BYTES)
+    broken = test_settings.inbox_dir / "broken.pdf"
+    broken.write_bytes(b"<html>not a pdf</html>")
     stale = time.time() - test_settings.inbox_min_file_age_sec - 5
     os.utime(old, (stale, stale))
+    os.utime(broken, (stale, stale))
 
     sign_in(admin_user.email)
     scan = client.post("/api/v1/documents/inbox-scan")
     assert scan.status_code == 202
-    assert scan.json() == {"enqueued": 1}
-    assert not old.exists()
+    assert scan.json() == {"enqueued": 1, "rejected": 1}
+    assert not old.exists() and not broken.exists()
     assert young.exists() and partial.exists()
     assert list(Path(test_settings.documents_dir).glob("*/*.pdf"))
+    quarantined = list(test_settings.rejected_dir.glob("*broken.pdf"))
+    assert len(quarantined) == 1
+    assert quarantined[0].read_bytes() == b"<html>not a pdf</html>"
+
+
+def test_inbox_scan_targets_the_requested_knowledge_base(
+    api: tuple[FastAPI, TestClient], admin_user: User, sign_in, test_settings
+) -> None:
+    app, client = api
+    target = _kb(app, "Scan target")
+    test_settings.inbox_dir.mkdir(parents=True, exist_ok=True)
+    source = test_settings.inbox_dir / "targeted.pdf"
+    source.write_bytes(PDF_BYTES)
+    stale = time.time() - test_settings.inbox_min_file_age_sec - 5
+    os.utime(source, (stale, stale))
+
+    sign_in(admin_user.email)
+    scan = client.post(f"/api/v1/documents/inbox-scan?kb_id={target}")
+    assert scan.status_code == 202, scan.text
+    assert scan.json()["enqueued"] == 1
+    with app.state.session_factory() as session:
+        assert session.scalar(select(Document.kb_id)) == target
+
+
+def test_document_chunks_are_paginated_and_access_checked(
+    api: tuple[FastAPI, TestClient], admin_user: User, regular_user: User, sign_in
+) -> None:
+    app, client = api
+    kb_id = _kb(app, "Chunks")
+    sign_in(admin_user.email)
+    created = _upload(client, kb_id, "chunky.pdf")
+    doc_id = uuid.UUID(str(created["id"]))
+    with app.state.session_factory() as session:
+        version = session.scalar(
+            select(DocumentVersion).where(DocumentVersion.document_id == doc_id)
+        )
+        assert version is not None
+        for seq in range(3):
+            session.add(
+                Chunk(
+                    version_id=version.id,
+                    seq=seq,
+                    text=f"chunk {seq}",
+                    page_start=1,
+                    page_end=2,
+                )
+            )
+        document = session.get(Document, doc_id)
+        assert document is not None
+        document.active_version_id = version.id
+        session.commit()
+
+    page = client.get(f"/api/v1/documents/{doc_id}/chunks?limit=2")
+    assert page.status_code == 200, page.text
+    body = page.json()
+    assert body["total"] == 3
+    assert body["limit"] == 2
+    assert [item["seq"] for item in body["items"]] == [0, 1]
+    assert body["items"][0]["text"] == "chunk 0"
+    second = client.get(f"/api/v1/documents/{doc_id}/chunks?limit=2&offset=2").json()
+    assert [item["seq"] for item in second["items"]] == [2]
+
+    sign_in(regular_user.email)
+    assert client.get(f"/api/v1/documents/{doc_id}/chunks").status_code == 404
 
 
 def test_web_captures_requires_admin_and_reports_manifest(
@@ -330,6 +410,17 @@ def test_web_captures_requires_admin_and_reports_manifest(
     assert body["document_count"] == 1
     assert body["documents"][0]["filename"] == "NOC.pdf"
 
+    lda_documents = test_settings.lda_documents_dir
+    lda_documents.mkdir(parents=True)
+    (lda_documents / "staged.pdf").write_bytes(b"%PDF-1.4 staged document")
+    local = client.get("/api/v1/documents/web-captures").json()
+    assert local["document_count"] == 2
+    staged = local["documents"][1]
+    assert staged["filename"] == "staged.pdf"
+    assert staged["heading"] == "LDA documents"
+    assert staged["document_id"] is None
+    assert staged["document_status"] is None
+
 
 def test_web_ingest_registers_pages_and_files_and_is_idempotent(
     api: tuple[FastAPI, TestClient],
@@ -366,7 +457,8 @@ def test_web_ingest_registers_pages_and_files_and_is_idempotent(
                     {
                         "url": "https://lda.gop.pk/",
                         "slug": "home",
-                        "title": "Home",
+                        "title": "Lahore Development Authority",
+                        "headings": ["Public Notices", "Sifting Status"],
                         "text": "normalized/home.txt",
                     }
                 ],
@@ -386,19 +478,51 @@ def test_web_ingest_registers_pages_and_files_and_is_idempotent(
 
     response = client.post("/api/v1/documents/web-ingest", json=body)
     assert response.status_code == 202
-    assert response.json() == {"pages_queued": 1, "documents_queued": 1, "skipped": 0}
+    assert response.json() == {
+        "pages_queued": 1,
+        "documents_queued": 1,
+        "updated": 0,
+        "skipped": 0,
+    }
     assert [step for _version, step in processing_queue.calls] == ["VALIDATE", "VALIDATE"]
 
     listing = client.get("/api/v1/documents").json()
     assert listing["total"] == 2
     by_name = {item["filename"]: item for item in listing["items"]}
     assert by_name["home.txt"]["source_url"] == "https://lda.gop.pk/"
-    assert by_name["home.txt"]["title"] == "Home (lda.gop.pk)"
+    assert by_name["home.txt"]["title"] == "Public Notices"
     assert by_name["NOC.pdf"]["source_url"].endswith("/NOC.pdf")
+    assert by_name["NOC.pdf"]["title"] == "NOC"
     assert by_name["NOC.pdf"]["status"] == "DISCOVERED"
 
     again = client.post("/api/v1/documents/web-ingest", json=body)
     assert again.status_code == 202
-    assert again.json() == {"pages_queued": 0, "documents_queued": 0, "skipped": 2}
+    assert again.json() == {
+        "pages_queued": 0,
+        "documents_queued": 0,
+        "updated": 0,
+        "skipped": 2,
+    }
     assert len(processing_queue.calls) == 2
     assert client.get("/api/v1/documents").json()["total"] == 2
+
+    # A changed capture keeps the same document and adds an immutable version
+    # instead of registering the same source URL twice.
+    (websites / "normalized" / "home.txt").write_text(
+        "The Lahore Development Authority publishes updated public notices here.",
+        encoding="utf-8",
+    )
+    refreshed = client.post("/api/v1/documents/web-ingest", json=body)
+    assert refreshed.status_code == 202
+    assert refreshed.json() == {
+        "pages_queued": 0,
+        "documents_queued": 0,
+        "updated": 1,
+        "skipped": 1,
+    }
+    assert len(processing_queue.calls) == 3
+    listing = client.get("/api/v1/documents").json()
+    assert listing["total"] == 2
+    home = next(item for item in listing["items"] if item["filename"] == "home.txt")
+    versions = client.get(f"/api/v1/documents/{home['id']}/versions").json()
+    assert [item["version_no"] for item in versions] == [1, 2]

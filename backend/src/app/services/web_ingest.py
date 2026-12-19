@@ -12,7 +12,6 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -67,14 +66,24 @@ class WebCorpusIngestor:
                 select(Document.sha256).where(Document.kb_id == kb_id, Document.sha256.is_not(None))
             ).all()
         )
+        # A capture whose text changed keeps its document and gains a version,
+        # so provenance stays attached to one stable source URL.
+        by_url = self._documents_by_url(kb_id)
         pages_queued = 0
         documents_queued = 0
+        updated = 0
         skipped = 0
         for candidate in self._candidates(output, manifest):
             data = candidate.payload
             digest = sha256_bytes(data)
             if digest in known:
                 skipped += 1
+                continue
+            existing = by_url.get(candidate.source_url)
+            if existing is not None:
+                self._reingest(existing, actor_id, candidate)
+                updated += 1
+                known.add(digest)
                 continue
             if not self._register(kb_id, actor_id, candidate, digest):
                 skipped += 1
@@ -87,8 +96,22 @@ class WebCorpusIngestor:
         return WebIngestResult(
             pages_queued=pages_queued,
             documents_queued=documents_queued,
+            updated=updated,
             skipped=skipped,
         )
+
+    def _documents_by_url(self, kb_id: uuid.UUID) -> dict[str, Document]:
+        """Map active source URLs to their document; latest capture wins."""
+        rows = self._session.scalars(
+            select(Document)
+            .where(
+                Document.kb_id == kb_id,
+                Document.source_url.is_not(None),
+                Document.archived_at.is_(None),
+            )
+            .order_by(Document.created_at.asc())
+        ).all()
+        return {row.source_url: row for row in rows if row.source_url is not None}
 
     def _candidates(self, output: Path, manifest: dict[str, Any]) -> list[_Candidate]:
         candidates: list[_Candidate] = []
@@ -103,12 +126,12 @@ class WebCorpusIngestor:
             if text is None or len(text.strip()) < self._settings.min_chars_per_page:
                 continue
             slug = str(entry.get("slug") or "page")
-            title = str(entry.get("title") or slug)
+            title = _page_title(entry)
             candidates.append(
                 _Candidate(
                     payload=text.encode("utf-8"),
                     filename=sanitize_filename(f"{slug}.txt"),
-                    title=f"{title} ({_host(url)})"[:300],
+                    title=title[:300],
                     source_url=url,
                     suffix=".txt",
                 )
@@ -126,12 +149,11 @@ class WebCorpusIngestor:
             data = self._read_bytes(output / relative)
             if data is None or not has_pdf_signature(data[:5]):
                 continue
-            heading = str(entry.get("heading") or Path(filename).stem)
             candidates.append(
                 _Candidate(
                     payload=data,
                     filename=sanitize_filename(filename),
-                    title=heading[:300],
+                    title=Path(filename).stem[:300],
                     source_url=url,
                     suffix=".pdf",
                 )
@@ -184,6 +206,46 @@ class WebCorpusIngestor:
             self._queue.enqueue(version.id, JobStep.VALIDATE)
         return True
 
+    def _reingest(
+        self,
+        document: Document,
+        actor_id: uuid.UUID,
+        candidate: _Candidate,
+    ) -> None:
+        """Create a new immutable version for an already known source URL."""
+        stored = self._file_store.save_stream(
+            io.BytesIO(candidate.payload),
+            max_bytes=self._settings.max_upload_bytes,
+            chunk_bytes=self._settings.upload_chunk_kb * 1024,
+            suffix=candidate.suffix,
+        )
+        version = create_version(
+            self._session,
+            document_id=document.id,
+            sha256=stored.sha256,
+            file_path=stored.relative_path,
+        )
+        document.status = DocumentStatus.DISCOVERED
+        document.sha256 = stored.sha256
+        document.error_code = None
+        document.error_message = None
+        self._audit.record(
+            "DOCUMENT_REINGESTED",
+            target_type="document",
+            target_id=document.id,
+            actor_user_id=actor_id,
+            metadata={
+                "sha256": stored.sha256,
+                "source": "web",
+                "source_url": candidate.source_url,
+                "version_id": str(version.id),
+                "version_no": version.version_no,
+            },
+        )
+        self._session.commit()
+        if self._queue is not None:
+            self._queue.enqueue(version.id, JobStep.VALIDATE)
+
     def _require_kb(self, kb_id: uuid.UUID) -> None:
         if self._session.get(KnowledgeBase, kb_id) is None:
             raise ValidationError("Knowledge base does not exist.")
@@ -203,8 +265,13 @@ class WebCorpusIngestor:
             return None
 
 
-def _host(url: str) -> str:
-    return urlparse(url).netloc or "website"
+def _page_title(entry: dict[str, Any]) -> str:
+    """Prefer a specific page heading over the site-wide title."""
+    title = str(entry.get("title") or "").strip()
+    headings = [str(item).strip() for item in entry.get("headings") or [] if str(item).strip()]
+    if headings and (not title or title.lower() == "lahore development authority"):
+        return headings[0]
+    return title or (headings[0] if headings else str(entry.get("slug") or "page"))
 
 
 __all__ = ["WebCorpusIngestor"]

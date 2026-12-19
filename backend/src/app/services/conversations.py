@@ -151,6 +151,9 @@ class ConversationService:
         content: str,
         sources: list[SourceRead],
         complete: bool,
+        *,
+        latency_ms: int | None = None,
+        first_token_ms: int | None = None,
     ) -> None:
         self._session.add(
             Message(
@@ -160,6 +163,8 @@ class ConversationService:
                 sources=[item.model_dump(mode="json") for item in sources],
                 status=MessageStatus.COMPLETE if complete else MessageStatus.INCOMPLETE,
                 created_at=self._next_created_at(conversation_id),
+                latency_ms=latency_ms,
+                first_token_ms=first_token_ms,
             )
         )
         self._session.commit()

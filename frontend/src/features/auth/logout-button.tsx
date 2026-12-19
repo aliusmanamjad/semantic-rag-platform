@@ -19,7 +19,7 @@ export function LogoutButton() {
     try {
       await logout();
       queryClient.removeQueries({ queryKey: queryKeys.me });
-      router.replace("/login");
+      router.replace("/");
     } catch {
       setError("Unable to sign out. Please try again.");
     } finally {

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.core.config import PROJECT_ROOT, Settings
 
 
 def make_settings(**overrides: object) -> Settings:
@@ -50,6 +50,23 @@ def test_trusted_proxy_networks_parses_ips_and_cidrs() -> None:
 
 def test_trusted_proxy_networks_is_empty_by_default() -> None:
     assert make_settings().trusted_proxy_networks == ()
+
+
+def test_local_document_directory_resolves_against_the_project_root() -> None:
+    settings = make_settings(lda_documents_dir="./data/LDA_documents")
+
+    assert settings.lda_documents_dir == (PROJECT_ROOT / "data/LDA_documents").resolve()
+
+
+def test_public_chat_kb_ids_parse_and_reject_invalid() -> None:
+    import uuid
+
+    first, second = uuid.uuid4(), uuid.uuid4()
+    parsed = make_settings(public_chat_kb_ids=f"{first}, {second}").public_chat_kb_id_list
+    assert parsed == (first, second)
+    assert make_settings(public_chat_kb_ids="").public_chat_kb_id_list == ()
+    with pytest.raises(ValidationError, match="PUBLIC_CHAT_KB_IDS"):
+        make_settings(public_chat_kb_ids="not-a-uuid")
 
 
 def test_invalid_trusted_proxy_entry_is_rejected() -> None:

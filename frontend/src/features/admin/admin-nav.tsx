@@ -16,7 +16,12 @@ function activeItem(pathname: string): string | undefined {
 export function AdminNav() {
   const pathname = usePathname();
   return (
-    <Sidebar sections={adminSections} activeHref={activeItem(pathname)} title="Administration" />
+    <Sidebar
+      sections={adminSections}
+      activeHref={activeItem(pathname)}
+      title="Administration"
+      itemGapClassName="gap-[25px]"
+    />
   );
 }
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
@@ -24,6 +25,7 @@ ROOT_ENV_FILE = PROJECT_ROOT / ".env"
 PATH_FIELDS = (
     "documents_dir",
     "inbox_dir",
+    "lda_documents_dir",
     "processing_dir",
     "processed_dir",
     "rejected_dir",
@@ -80,6 +82,7 @@ class Settings(BaseSettings):
 
     documents_dir: Path = Path("./data/documents")
     inbox_dir: Path = Path("./data/documents/inbox")
+    lda_documents_dir: Path = Path("./data/LDA_documents")
     processing_dir: Path = Path("./data/documents/processing")
     processed_dir: Path = Path("./data/documents/processed")
     rejected_dir: Path = Path("./data/documents/rejected")
@@ -126,6 +129,7 @@ class Settings(BaseSettings):
     hnsw_ef_search: int = Field(default=64, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
     chat_history_turns: int = Field(default=6, ge=0)
+    chat_active_window_min: int = Field(default=30, gt=0)
 
     llm_provider: str = "openai_compatible"
     llm_base_url: str = "http://localhost:11434/v1"
@@ -147,6 +151,8 @@ class Settings(BaseSettings):
     chat_max_history_chars: int = Field(default=12_000, gt=0)
 
     public_chat_enabled: bool = False
+    # Comma-separated KB ids the public chatbot may read; empty = every public KB.
+    public_chat_kb_ids: str = ""
     public_rate_limit: str = "10/minute"
     auth_rate_limit: str = "5/minute"
     api_rate_limit: str = "60/minute"
@@ -197,6 +203,26 @@ class Settings(BaseSettings):
             except ValueError as exc:
                 raise ValueError(f"TRUSTED_PROXY_IPS contains an invalid entry: {entry}") from exc
         return value
+
+    @field_validator("public_chat_kb_ids")
+    @classmethod
+    def validate_public_chat_kb_ids(cls, value: str) -> str:
+        for raw in value.split(","):
+            entry = raw.strip()
+            if entry:
+                try:
+                    uuid.UUID(entry)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"PUBLIC_CHAT_KB_IDS contains an invalid entry: {entry}"
+                    ) from exc
+        return value
+
+    @property
+    def public_chat_kb_id_list(self) -> tuple[uuid.UUID, ...]:
+        return tuple(
+            uuid.UUID(raw.strip()) for raw in self.public_chat_kb_ids.split(",") if raw.strip()
+        )
 
     @property
     def database_url(self) -> str:

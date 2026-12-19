@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FileDown, Globe2, Layers, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { KnowledgeBase } from "@/lib/api/types";
+import { documentStatusLabel, documentStatusVariant, type DocumentStatus } from "./status";
 import { useWebCaptures } from "./use-web-captures";
 
 function formatBytes(value: number | null | undefined): string {
@@ -22,16 +24,27 @@ function formatBytes(value: number | null | undefined): string {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function CaptureStatus({ status }: { status: DocumentStatus | null | undefined }) {
+  if (status === null || status === undefined) {
+    return <Badge variant="outline">Not in library</Badge>;
+  }
+  return <Badge variant={documentStatusVariant(status)}>{documentStatusLabel(status)}</Badge>;
+}
+
 export function WebCaptureCard({
   knowledgeBases,
   readOnly = false,
+  documentBasePath = "/admin",
 }: {
   knowledgeBases: KnowledgeBase[];
   readOnly?: boolean;
+  documentBasePath?: string;
 }) {
   const captures = useWebCaptures();
   const [kbId, setKbId] = useState(knowledgeBases[0]?.id ?? "");
   const summary = captures.summary;
+  const indexedCount =
+    summary?.documents.filter((item) => item.document_status === "INDEXED").length ?? 0;
 
   const queue = async () => {
     if (kbId === "") return;
@@ -167,11 +180,14 @@ export function WebCaptureCard({
                   <FileDown className="size-4 text-muted-foreground" aria-hidden="true" />
                   Captured files
                   <Badge variant="secondary">{summary.documents.length}</Badge>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {indexedCount} indexed
+                  </span>
                 </p>
                 <ul className="max-h-56 divide-y overflow-auto rounded-md border text-sm">
                   {summary.documents.map((item) => (
                     <li
-                      key={`${item.filename}-${item.heading}`}
+                      key={item.document_id ?? `${item.filename}-${item.heading}`}
                       className="flex items-center justify-between gap-3 px-3 py-2"
                     >
                       <div className="min-w-0">
@@ -182,9 +198,21 @@ export function WebCaptureCard({
                           {item.filename}
                         </p>
                       </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {formatBytes(item.bytes)}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {formatBytes(item.bytes)}
+                        </span>
+                        {item.document_id ? (
+                          <Link
+                            href={`${documentBasePath}/documents/${item.document_id}`}
+                            aria-label={`Open ${item.filename}`}
+                          >
+                            <CaptureStatus status={item.document_status} />
+                          </Link>
+                        ) : (
+                          <CaptureStatus status={item.document_status} />
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>

@@ -135,6 +135,45 @@ def test_only_active_indexed_versions_are_retrievable(
     assert retrieval.retrieve("immutably", AccessContext(admin_user)) == ()
 
 
+def test_active_indexed_version_survives_newer_review_state(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    sign_in,
+    service: ProcessingService,
+    retrieval: RetrievalService,
+    fixtures: Path,
+) -> None:
+    """A newer version in review must not hide content that is already indexed."""
+    app, client = api
+    sign_in(admin_user.email)
+    knowledge_base = _kb_id(app, "ReviewStateKB", KBAccessLevel.PRIVATE)
+    document_id, version_id = _index_document(
+        app, client, service, fixtures, "dup-base.pdf", knowledge_base
+    )
+
+    with app.state.session_factory() as session:
+        session.execute(
+            update(Document)
+            .where(Document.id == document_id)
+            .values(status=DocumentStatus.REVIEW_REQUIRED)
+        )
+        session.commit()
+
+    results = retrieval.retrieve("immutably", AccessContext(admin_user))
+    assert any(
+        item.document_id == document_id and item.version_id == version_id for item in results
+    )
+
+    with app.state.session_factory() as session:
+        session.execute(
+            update(DocumentVersion)
+            .where(DocumentVersion.id == version_id)
+            .values(status=DocumentStatus.REVIEW_REQUIRED)
+        )
+        session.commit()
+    assert retrieval.retrieve("immutably", AccessContext(admin_user)) == ()
+
+
 def test_archived_document_is_not_retrievable_until_restored(
     api: tuple[FastAPI, TestClient],
     admin_user: User,

@@ -16,6 +16,7 @@ from app.db.enums import UserRole
 from app.db.models import auth as auth_models  # noqa: F401 - register tables
 from app.db.models import catalog as catalog_models  # noqa: F401
 from app.db.models import chat as chat_models  # noqa: F401
+from app.db.models import config as config_models  # noqa: F401 - register tables
 from app.db.models import rag as rag_models  # noqa: F401
 from app.db.models.auth import User
 from app.main import create_app
@@ -51,9 +52,12 @@ def test_settings(tmp_path: Path) -> Settings:
         rag_followup_rewrite_enabled=False,
         cors_origins="",
         trust_proxy_headers=False,
+        public_chat_enabled=False,
+        public_chat_kb_ids="",
         auth_rate_limit="1000/minute",
         documents_dir=data / "documents",
         inbox_dir=data / "documents/inbox",
+        lda_documents_dir=data / "LDA_documents",
         processing_dir=data / "documents/processing",
         processed_dir=data / "documents/processed",
         rejected_dir=data / "documents/rejected",

@@ -1,4 +1,4 @@
-import { apiFetch, apiPath } from "./client";
+import { apiFetch, apiPath, withQuery } from "./client";
 import {
   apiClientWithKeySchema,
   conversationSchema,
@@ -7,9 +7,11 @@ import {
   userSchema,
 } from "./schemas";
 import { streamSse } from "./stream";
+import type { ConfigPatchValues } from "@/features/admin/schemas";
 import type {
   ApiClientWithKey,
   ApiClientWrite,
+  ConfigSummary,
   Conversation,
   ConversationWrite,
   Document,
@@ -17,10 +19,17 @@ import type {
   DuplicateDecision,
   KnowledgeBase,
   KnowledgeBaseWrite,
+  LlmAssignment,
+  LlmAssignmentWrite,
+  LlmModel,
+  LlmModelPatch,
+  LlmModelWrite,
   PublicSession,
   RagQuery,
   RagStreamEvent,
   User,
+  UserKbAccess,
+  UserKbAccessWrite,
   UserPatch,
   WebIngestResult,
 } from "./types";
@@ -114,8 +123,43 @@ export function uploadDocument(file: File, kbId: string): Promise<Document> {
   return apiFetch("/api/v1/documents", { method: "POST", body });
 }
 
-export function scanInbox(): Promise<{ enqueued: number }> {
-  return apiFetch("/api/v1/documents/inbox-scan", { method: "POST" });
+export function scanInbox(kbId?: string): Promise<{ enqueued: number; rejected: number }> {
+  const path = withQuery("/api/v1/documents/inbox-scan", kbId === undefined ? {} : { kb_id: kbId });
+  return apiFetch(path, { method: "POST" });
+}
+
+export function setUserKbAccess(userId: string, kbIds: string[]): Promise<UserKbAccess> {
+  return apiFetch(apiPath("/api/v1/users/{user_id}/kb-access", { user_id: userId }), {
+    method: "PUT",
+    body: { kb_ids: kbIds } satisfies UserKbAccessWrite,
+  });
+}
+
+export function createLlmModel(body: LlmModelWrite): Promise<LlmModel> {
+  return apiFetch("/api/v1/llm-models", { method: "POST", body });
+}
+
+export function updateLlmModel(id: string, body: LlmModelPatch): Promise<LlmModel> {
+  return apiFetch(apiPath("/api/v1/llm-models/{model_id}", { model_id: id }), {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function deleteLlmModel(id: string): Promise<void> {
+  return apiFetch<void>(apiPath("/api/v1/llm-models/{model_id}", { model_id: id }), {
+    method: "DELETE",
+  });
+}
+
+export function assignLlm(body: LlmAssignmentWrite): Promise<LlmAssignment> {
+  return apiFetch("/api/v1/llm-assignments", { method: "PUT", body });
+}
+
+export function unassignLlm(id: string): Promise<void> {
+  return apiFetch<void>(apiPath("/api/v1/llm-assignments/{assignment_id}", { assignment_id: id }), {
+    method: "DELETE",
+  });
 }
 
 export function ingestWebCaptures(kbId: string): Promise<WebIngestResult> {
@@ -176,5 +220,12 @@ export function createApiClient(body: ApiClientWrite): Promise<ApiClientWithKey>
 export function revokeApiClient(id: string): Promise<void> {
   return apiFetch<void>(apiPath("/api/v1/api-clients/{client_id}", { client_id: id }), {
     method: "DELETE",
+  });
+}
+
+export function updateConfig(body: ConfigPatchValues): Promise<ConfigSummary> {
+  return apiFetch<ConfigSummary>("/api/v1/admin/config", {
+    method: "PATCH",
+    body,
   });
 }

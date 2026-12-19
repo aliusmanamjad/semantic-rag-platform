@@ -11,7 +11,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/chat",
   useRouter: () => ({ replace: vi.fn() }),
 }));
-vi.mock("@/lib/config", () => ({ registrationEnabled: true }));
 vi.mock("@/hooks/use-session", () => ({ useSession: vi.fn() }));
 
 const mockedUseSession = vi.mocked(useSession);
@@ -53,14 +52,11 @@ describe("SessionStatus", () => {
   it("offers sign-in and sign-up actions to anonymous visitors", () => {
     renderStatus();
 
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute(
       "href",
       "/login?next=%2Fchat",
     );
-    expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute(
-      "href",
-      "/register",
-    );
+    expect(screen.queryByRole("link", { name: "Create account" })).toBeNull();
     expect(screen.queryByText("Signed out")).toBeNull();
   });
 
@@ -69,7 +65,7 @@ describe("SessionStatus", () => {
     renderStatus();
 
     expect(screen.getByRole("link", { name: "Admin console" })).toHaveAttribute("href", "/admin");
-    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Login" })).toBeNull();
   });
 
   it("offers a review console shortcut to reviewers", () => {

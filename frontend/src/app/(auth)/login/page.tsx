@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoadingState } from "@/components/layout/states";
 import { LoginForm } from "@/features/auth/login-form";
-import { registrationEnabled } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Sign in — Semantic RAG Platform" };
 
@@ -19,7 +18,7 @@ export default function LoginPage() {
         </p>
       </div>
       <Suspense fallback={<LoadingState label="Preparing sign in…" />}>
-        <LoginForm registrationEnabled={registrationEnabled} />
+        <LoginForm />
       </Suspense>
     </div>
   );

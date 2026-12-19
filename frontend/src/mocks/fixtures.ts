@@ -140,6 +140,13 @@ export const mockDocuments: Document[] = [
 
 export const mockDocumentDetail: DocumentDetail = {
   document: mockDocuments[0] as Document,
+  provenance: {
+    kind: "upload",
+    source_url: null,
+    original_filename: "getting-started.pdf",
+    sha256: "fixture-sha-256",
+    discovered_at: timestamp,
+  },
   versions: [
     {
       id: "00000000-0000-4000-8000-000000000021",
@@ -242,6 +249,16 @@ export const mockAdminStats: AdminStats = {
   failed_jobs: 1,
   chunks: 12,
   embeddings: 12,
+  conversations_total: 3,
+  conversations_active: 1,
+  chat_users: 2,
+  messages_total: 8,
+  assistant_messages: 4,
+  incomplete_messages: 0,
+  answers_with_sources: 3,
+  top_documents: [{ document_name: "getting-started.pdf", citations: 3 }],
+  average_latency_ms: 1240,
+  average_first_token_ms: 380,
   recent_activity: mockAuditLogs,
 };
 

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from app.core.config import Settings
-from app.services.llm_provider import OpenAiCompatibleLlmProvider
+from app.services.llm_provider import LlmConnection, OpenAiCompatibleLlmProvider
 from rag.domain.errors import ServiceUnavailableError
 from rag.domain.llm import LlmConfig, LlmMessage
 
@@ -35,7 +35,9 @@ def test_stream_parses_delta_frames_and_stops(test_settings: Settings) -> None:
         return httpx.Response(200, content=body)
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        provider = OpenAiCompatibleLlmProvider(_settings(test_settings), client)
+        provider = OpenAiCompatibleLlmProvider(
+            LlmConnection.from_settings(_settings(test_settings)), client
+        )
         tokens = list(provider.stream(_MESSAGES, _CONFIG))
 
     assert tokens == ["Hel", "lo"]
@@ -52,9 +54,17 @@ def test_reasoning_effort_is_sent_only_when_configured(test_settings: Settings) 
 
     base = test_settings.model_copy(update={"llm_max_attempts": 1, "llm_reasoning_effort": None})
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        list(OpenAiCompatibleLlmProvider(base, client).stream(_MESSAGES, _CONFIG))
+        list(
+            OpenAiCompatibleLlmProvider(LlmConnection.from_settings(base), client).stream(
+                _MESSAGES, _CONFIG
+            )
+        )
         configured = base.model_copy(update={"llm_reasoning_effort": "none"})
-        list(OpenAiCompatibleLlmProvider(configured, client).stream(_MESSAGES, _CONFIG))
+        list(
+            OpenAiCompatibleLlmProvider(LlmConnection.from_settings(configured), client).stream(
+                _MESSAGES, _CONFIG
+            )
+        )
 
     assert "reasoning_effort" not in bodies[0]
     assert bodies[1]["reasoning_effort"] == "none"
@@ -65,6 +75,8 @@ def test_non_success_status_is_service_unavailable(test_settings: Settings) -> N
         return httpx.Response(503, content=b"{}")
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        provider = OpenAiCompatibleLlmProvider(_settings(test_settings), client)
+        provider = OpenAiCompatibleLlmProvider(
+            LlmConnection.from_settings(_settings(test_settings)), client
+        )
         with pytest.raises(ServiceUnavailableError):
             list(provider.stream(_MESSAGES, _CONFIG))

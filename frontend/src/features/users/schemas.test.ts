@@ -3,20 +3,26 @@ import { toUserPatch, userAccessSchema } from "./schemas";
 
 describe("user access schema", () => {
   it("rejects unknown roles and statuses", () => {
-    expect(userAccessSchema.safeParse({ role: "owner", status: "active" }).success).toBe(false);
-    expect(userAccessSchema.safeParse({ role: "user", status: "paused" }).success).toBe(false);
+    expect(
+      userAccessSchema.safeParse({ role: "owner", status: "active", kb_ids: [] }).success,
+    ).toBe(false);
+    expect(userAccessSchema.safeParse({ role: "user", status: "paused", kb_ids: [] }).success).toBe(
+      false,
+    );
   });
 
   it("accepts the reviewer role", () => {
-    expect(userAccessSchema.safeParse({ role: "reviewer", status: "active" }).success).toBe(true);
+    expect(
+      userAccessSchema.safeParse({ role: "reviewer", status: "active", kb_ids: ["kb-1"] }).success,
+    ).toBe(true);
   });
 
   it("maps the form status to the API active flag", () => {
-    expect(toUserPatch({ role: "admin", status: "active" })).toEqual({
+    expect(toUserPatch({ role: "admin", status: "active", kb_ids: [] })).toEqual({
       role: "admin",
       is_active: true,
     });
-    expect(toUserPatch({ role: "user", status: "inactive" })).toEqual({
+    expect(toUserPatch({ role: "user", status: "inactive", kb_ids: [] })).toEqual({
       role: "user",
       is_active: false,
     });

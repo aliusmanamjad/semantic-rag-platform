@@ -25,26 +25,26 @@ test("login and logout update the session", async ({ page }) => {
   await page.getByLabel("Password").fill("fixture-password");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/admin");
   await expect(page.getByText("Signed in as admin@example.invalid")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).toHaveURL("/login");
+  await expect(page).toHaveURL("/");
 });
 
-test("anonymous home exposes sign-in and sign-up actions", async ({ page }) => {
+test("anonymous home exposes a single login action", async ({ page }) => {
   test.skip(!mocking, "requires mock API fixtures");
   await page.addInitScript(() => {
     document.cookie = "mock_signed_out=1; path=/; SameSite=Lax";
   });
 
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Login" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create account" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/register/, { timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
+  await page.getByRole("link", { name: "Login" }).click();
+  await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
 test("admin console shortcut opens the admin landing page", async ({ page }) => {
@@ -84,7 +84,7 @@ test("rotates an expired access token and retries the session query", async ({ p
   await page.getByLabel("Password").fill("fixture-password");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/admin");
   await expect(page.getByText("Signed in as admin@example.invalid")).toBeVisible();
 });
 

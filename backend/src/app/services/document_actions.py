@@ -6,6 +6,7 @@ import os
 import time
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import select, update
 
@@ -19,7 +20,7 @@ from app.services.document_lifecycle import (
     domain_step,
 )
 from app.services.documents import DocumentService
-from rag.domain.errors import ConflictError, NotFoundError
+from rag.domain.errors import ConflictError, NotFoundError, ValidationError
 from rag.domain.files import sanitize_filename
 from rag.domain.lifecycle import retry_state
 from rag.services import validate_upload
@@ -61,6 +62,12 @@ class DocumentLifecycleService(DocumentService):
             target_type="document",
             target_id=document.id,
             actor_user_id=actor_id,
+            metadata={
+                "version_id": str(version.id),
+                "version_no": version.version_no,
+                "sha256": version.sha256,
+                "source_url": document.source_url,
+            },
         )
         self._session.commit()
         self._enqueue(version.id, JobStep.VALIDATE)
@@ -126,45 +133,76 @@ class DocumentLifecycleService(DocumentService):
             if pending is None:
                 create_retry_job(self._session, version_id=version_id, step=step)
 
-    def scan_inbox(self, actor_id: uuid.UUID) -> InboxScanResult:
-        kb = self._session.scalar(
-            select(KnowledgeBase).where(KnowledgeBase.name == self._settings.inbox_default_kb_name)
-        )
+    def scan_inbox(self, actor_id: uuid.UUID, kb_id: uuid.UUID | None = None) -> InboxScanResult:
+        if kb_id is None:
+            kb = self._session.scalar(
+                select(KnowledgeBase).where(
+                    KnowledgeBase.name == self._settings.inbox_default_kb_name
+                )
+            )
+        else:
+            kb = self._session.get(KnowledgeBase, kb_id)
         if kb is None:
             raise ConflictError("The configured inbox knowledge base does not exist.")
         self._settings.processing_dir.mkdir(parents=True, exist_ok=True)
+        self._settings.lda_documents_dir.mkdir(parents=True, exist_ok=True)
         now = time.time()
-        enqueued = 0
-        for source in sorted(self._settings.inbox_dir.glob("*.pdf")):
-            if now - source.stat().st_mtime < self._settings.inbox_min_file_age_sec:
-                continue
-            staged = self._settings.processing_dir / f"{uuid.uuid4()}-{source.name}"
-            os.replace(source, staged)
-            try:
-                with staged.open("rb") as stream:
-                    stored = self._file_store.save_stream(
-                        stream,
-                        max_bytes=self._settings.max_upload_bytes,
-                        chunk_bytes=self._settings.upload_chunk_kb * 1024,
-                    )
-                validation = validate_upload(
-                    filename=sanitize_filename(source.name),
-                    head=stored.head,
-                    size=stored.size,
+        sources = [
+            *sorted(self._settings.inbox_dir.glob("*.pdf")),
+            *sorted(self._settings.lda_documents_dir.glob("*.pdf")),
+        ]
+        accepted = [
+            self._ingest_inbox_file(source, kb.id, actor_id)
+            for source in sources
+            if now - source.stat().st_mtime >= self._settings.inbox_min_file_age_sec
+        ]
+        return InboxScanResult(
+            enqueued=sum(1 for ok in accepted if ok), rejected=sum(1 for ok in accepted if not ok)
+        )
+
+    def _ingest_inbox_file(self, source: Path, kb_id: uuid.UUID, actor_id: uuid.UUID) -> bool:
+        """Stage, validate and enqueue one inbox PDF; the source is never destroyed.
+
+        Returns False when the file is quarantined as invalid. Any other error
+        restores the file to its source folder and propagates.
+        """
+        staged = self._settings.processing_dir / f"{uuid.uuid4()}-{source.name}"
+        os.replace(source, staged)
+        try:
+            with staged.open("rb") as stream:
+                stored = self._file_store.save_stream(
+                    stream,
                     max_bytes=self._settings.max_upload_bytes,
-                    sha256=stored.sha256,
+                    chunk_bytes=self._settings.upload_chunk_kb * 1024,
                 )
-                _document, version_id = self._create_document(
-                    kb_id=kb.id,
-                    safe_filename=validation.safe_filename,
-                    stored=stored,
-                    actor_id=actor_id,
-                )
-                self._enqueue(version_id, JobStep.VALIDATE)
-                enqueued += 1
-            finally:
-                staged.unlink(missing_ok=True)
-        return InboxScanResult(enqueued=enqueued)
+            validation = validate_upload(
+                filename=sanitize_filename(source.name),
+                head=stored.head,
+                size=stored.size,
+                max_bytes=self._settings.max_upload_bytes,
+                sha256=stored.sha256,
+            )
+            _document, version_id = self._create_document(
+                kb_id=kb_id,
+                safe_filename=validation.safe_filename,
+                stored=stored,
+                actor_id=actor_id,
+            )
+            self._enqueue(version_id, JobStep.VALIDATE)
+        except ValidationError:
+            self._quarantine(staged, source.name)
+            return False
+        except BaseException:
+            os.replace(staged, source)
+            raise
+        staged.unlink(missing_ok=True)
+        return True
+
+    def _quarantine(self, staged: Path, name: str) -> None:
+        """Keep an invalid inbox file for inspection instead of deleting it."""
+        self._settings.rejected_dir.mkdir(parents=True, exist_ok=True)
+        target = self._settings.rejected_dir / f"{uuid.uuid4().hex[:8]}-{sanitize_filename(name)}"
+        os.replace(staged, target)
 
     def _set_archive_state(
         self, doc_id: uuid.UUID, actor_id: uuid.UUID, *, archived: bool
@@ -185,7 +223,12 @@ class DocumentLifecycleService(DocumentService):
                 .values(archived_at=now, archived_by=actor_id)
             )
             action = "DOCUMENT_ARCHIVED"
-            metadata: dict[str, object] = {"archived_at": now.isoformat()}
+            metadata: dict[str, object] = {
+                "archived_at": now.isoformat(),
+                "status": document.status.value,
+                "sha256": document.sha256,
+                "source_url": document.source_url,
+            }
         else:
             statement = (
                 update(Document)
@@ -193,7 +236,12 @@ class DocumentLifecycleService(DocumentService):
                 .values(archived_at=None, archived_by=None)
             )
             action = "DOCUMENT_RESTORED"
-            metadata = {"restored_at": now.isoformat()}
+            metadata = {
+                "restored_at": now.isoformat(),
+                "status": document.status.value,
+                "sha256": document.sha256,
+                "source_url": document.source_url,
+            }
         result = self._session.execute(statement)
         if result.rowcount != 1:
             raise ConflictError("The document changed; retry the operation.")

@@ -7,6 +7,8 @@ import {
   Copy,
   FileText,
   Layers,
+  MessageSquare,
+  MessagesSquare,
   ScanText,
   ShieldCheck,
   type LucideIcon,
@@ -36,6 +38,8 @@ interface AdminStats {
   failed_jobs: number;
   chunks: number;
   embeddings: number;
+  conversations_total: number;
+  conversations_active: number;
   recent_activity?: Array<{
     id: string;
     action: string;
@@ -49,7 +53,7 @@ interface StatItem {
   value: number;
   hint: string;
   icon: LucideIcon;
-  href: string;
+  href?: string;
   urgent?: boolean;
 }
 
@@ -104,6 +108,18 @@ function statItems(stats: AdminStats, basePath: string): StatItem[] {
       hint: "Vectors in pgvector",
       icon: Boxes,
       href: `${basePath}/documents`,
+    },
+    {
+      label: "Active chats",
+      value: stats.conversations_active,
+      hint: "Conversations with recent messages",
+      icon: MessageSquare,
+    },
+    {
+      label: "Total chats",
+      value: stats.conversations_total,
+      hint: "All chat conversations",
+      icon: MessagesSquare,
     },
   ];
 }
@@ -192,8 +208,8 @@ export function AdminDashboard({ basePath = "/admin" }: { basePath?: string }) {
         <h2 id="admin-stats-heading" className="sr-only">
           Processing statistics
         </h2>
-        {statItems(data, basePath).map((item) => (
-          <Link key={item.label} href={item.href} className="group block rounded-card">
+        {statItems(data, basePath).map((item) => {
+          const card = (
             <Card className="h-full transition-colors group-hover:border-primary/50">
               <CardHeader className="gap-2">
                 <div className="flex items-center justify-between gap-2">
@@ -211,8 +227,17 @@ export function AdminDashboard({ basePath = "/admin" }: { basePath?: string }) {
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">{item.hint}</CardContent>
             </Card>
-          </Link>
-        ))}
+          );
+          return item.href === undefined ? (
+            <div key={item.label} className="rounded-card">
+              {card}
+            </div>
+          ) : (
+            <Link key={item.label} href={item.href} className="group block rounded-card">
+              {card}
+            </Link>
+          );
+        })}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">

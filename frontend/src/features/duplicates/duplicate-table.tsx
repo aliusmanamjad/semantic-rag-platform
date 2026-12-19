@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,13 +18,44 @@ const levelLabels: Record<DuplicateCandidate["level"], string> = {
   L3_NEAR: "Near",
 };
 
+function DocumentCell({
+  title,
+  url,
+  documentId,
+  fallbackId,
+  basePath,
+}: {
+  title: string | undefined;
+  url: string | null | undefined;
+  documentId: string | null | undefined;
+  fallbackId: string;
+  basePath: string;
+}) {
+  const label = title ?? fallbackId;
+  return (
+    <div className="max-w-56 space-y-1">
+      {documentId !== null && documentId !== undefined ? (
+        <Link href={`${basePath}/documents/${documentId}`} className="font-medium hover:underline">
+          {label}
+        </Link>
+      ) : (
+        <span className="font-medium">{label}</span>
+      )}
+      {url !== null && url !== undefined && (
+        <p className="truncate text-xs text-muted-foreground">{url}</p>
+      )}
+    </div>
+  );
+}
+
 interface Props {
   items: DuplicateCandidate[];
+  basePath?: string;
   onDecide: (candidate: DuplicateCandidate) => void;
   onHistory: (candidate: DuplicateCandidate) => void;
 }
 
-export function DuplicateTable({ items, onDecide, onHistory }: Props) {
+export function DuplicateTable({ items, basePath = "/admin", onDecide, onHistory }: Props) {
   return (
     <Table>
       <TableHeader>
@@ -39,10 +71,24 @@ export function DuplicateTable({ items, onDecide, onHistory }: Props) {
       <TableBody>
         {items.map((item) => (
           <TableRow key={item.id}>
-            <TableCell className="font-medium">
-              {item.source_title ?? item.source_version_id}
+            <TableCell>
+              <DocumentCell
+                title={item.source_title}
+                url={item.source_url}
+                documentId={item.source_document_id}
+                fallbackId={item.source_version_id}
+                basePath={basePath}
+              />
             </TableCell>
-            <TableCell>{item.matched_title ?? item.matched_version_id}</TableCell>
+            <TableCell>
+              <DocumentCell
+                title={item.matched_title}
+                url={item.matched_url}
+                documentId={item.matched_document_id}
+                fallbackId={item.matched_version_id}
+                basePath={basePath}
+              />
+            </TableCell>
             <TableCell>
               <Badge variant="outline">{levelLabels[item.level]}</Badge>
             </TableCell>

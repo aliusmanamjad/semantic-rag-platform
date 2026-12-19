@@ -144,6 +144,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Scan the inbox and LDA documents folders */
         post: operations["scanInbox"];
         delete?: never;
         options?: never;
@@ -179,6 +180,40 @@ export interface paths {
         put?: never;
         /** Register captured pages and files as documents */
         post: operations["ingestWebCaptures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/attention/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List versions with OCR-required pages */
+        get: operations["listOcrAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/attention/failed-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List currently failed processing jobs */
+        get: operations["listFailedJobAttention"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -232,6 +267,25 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listDocumentJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{doc_id}/chunks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        /** List the chunks of a document's published (or newest) version */
+        get: operations["listDocumentChunks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -345,6 +399,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active RAG pipeline configuration (read-only, no secrets) */
+        get: operations["getAdminConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List chat conversations for review */
+        get: operations["listChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/chats/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review a chat transcript (audited) */
+        get: operations["getChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -377,6 +482,101 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/kb-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /** List a user's knowledge-base access */
+        get: operations["getUserKbAccess"];
+        /** Replace a user's knowledge-base access */
+        put: operations["setUserKbAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/llm-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List language models */
+        get: operations["listLlmModels"];
+        put?: never;
+        /** Register a language model */
+        post: operations["createLlmModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/llm-models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a language model */
+        delete: operations["deleteLlmModel"];
+        options?: never;
+        head?: never;
+        /** Update a language model */
+        patch: operations["updateLlmModel"];
+        trace?: never;
+    };
+    "/api/v1/llm-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List model assignments */
+        get: operations["listLlmAssignments"];
+        /** Assign a model to a role and optional knowledge base */
+        put: operations["assignLlm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/llm-assignments/{assignment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a model assignment */
+        delete: operations["unassignLlm"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/audit-logs": {
@@ -641,11 +841,29 @@ export interface components {
             limit: number;
             offset: number;
         };
+        Chunk: {
+            /** Format: uuid */
+            id: string;
+            seq: number;
+            text: string;
+            page_start: number;
+            page_end: number;
+        };
+        ChunkPage: {
+            items: components["schemas"]["Chunk"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
         WebCaptureDocument: {
             filename: string;
             heading: string;
-            status: number;
+            status?: number | null;
             bytes?: number | null;
+            /** Format: uuid */
+            document_id?: string | null;
+            /** @enum {string|null} */
+            document_status?: "DISCOVERED" | "VALIDATING" | "EXTRACTING" | "OCR_PENDING" | "OCR_PROCESSING" | "NORMALIZING" | "DUPLICATE_CHECK" | "REVIEW_REQUIRED" | "APPROVED" | "CHUNKING" | "EMBEDDING" | "INDEXING" | "INDEXED" | "REJECTED" | "FAILED" | null;
         };
         WebCaptureSummary: {
             available: boolean;
@@ -663,6 +881,8 @@ export interface components {
         WebIngestResult: {
             pages_queued: number;
             documents_queued: number;
+            /** @default 0 */
+            updated: number;
             skipped: number;
         };
         DocumentVersion: {
@@ -702,11 +922,66 @@ export interface components {
             ocr_engine?: string | null;
             ocr_version?: string | null;
         };
+        DocumentProvenance: {
+            /** @enum {string} */
+            kind: "web" | "upload";
+            source_url?: string | null;
+            original_filename: string;
+            sha256?: string | null;
+            /** Format: date-time */
+            discovered_at: string;
+        };
         DocumentDetail: {
             document: components["schemas"]["Document"];
+            provenance: components["schemas"]["DocumentProvenance"];
             versions: components["schemas"]["DocumentVersion"][];
             jobs: components["schemas"]["ProcessingJob"][];
             page_extractions: components["schemas"]["PageExtraction"][];
+        };
+        OcrAttentionItem: {
+            /** Format: uuid */
+            document_id: string;
+            document_title: string;
+            /** Format: uuid */
+            version_id: string;
+            version_no: number;
+            document_status: string;
+            version_status: string;
+            page_count?: number | null;
+            ocr_pages: number;
+            page_numbers: number[];
+            source_url?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        OcrAttentionPage: {
+            items: components["schemas"]["OcrAttentionItem"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        FailedJobItem: {
+            /** Format: uuid */
+            job_id: string;
+            /** Format: uuid */
+            document_id: string;
+            document_title: string;
+            /** Format: uuid */
+            version_id: string;
+            version_no: number;
+            step: string;
+            attempt: number;
+            error_code?: string | null;
+            error_message?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            source_url?: string | null;
+        };
+        FailedJobPage: {
+            items: components["schemas"]["FailedJobItem"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         DuplicateCandidate: {
             /** Format: uuid */
@@ -715,8 +990,14 @@ export interface components {
             source_version_id: string;
             /** Format: uuid */
             matched_version_id: string;
+            /** Format: uuid */
+            source_document_id?: string | null;
+            /** Format: uuid */
+            matched_document_id?: string | null;
             source_title?: string;
             matched_title?: string;
+            source_url?: string | null;
+            matched_url?: string | null;
             /** @enum {string} */
             level: "L1_EXACT" | "L2_CONTENT" | "L3_NEAR";
             score: number;
@@ -745,12 +1026,129 @@ export interface components {
             failed_jobs: number;
             chunks: number;
             embeddings: number;
+            conversations_total: number;
+            conversations_active: number;
+            chat_users: number;
+            messages_total: number;
+            assistant_messages: number;
+            incomplete_messages: number;
+            answers_with_sources: number;
+            average_latency_ms: number | null;
+            average_first_token_ms: number | null;
+            top_documents: components["schemas"]["QueriedDocument"][];
             recent_activity?: components["schemas"]["AuditLog"][];
+        };
+        QueriedDocument: {
+            document_name: string;
+            citations: number;
+        };
+        ConfigSummary: {
+            embedding_model: string;
+            embedding_dim: number;
+            chunk_size_chars: number;
+            chunk_overlap_chars: number;
+            retrieval_top_k: number;
+            retrieval_min_score: number;
+            llm_provider: string;
+            llm_model: string;
+        };
+        ChatSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            owner_email?: string | null;
+            /** Format: uuid */
+            public_session_id?: string | null;
+            message_count: number;
+            /** Format: date-time */
+            last_message_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChatPage: {
+            items: components["schemas"]["ChatSummary"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        ChatMessageRead: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "USER" | "ASSISTANT";
+            content: string;
+            source_count: number;
+            /** @enum {string} */
+            status: "COMPLETE" | "INCOMPLETE" | "FAILED";
+            latency_ms?: number | null;
+            first_token_ms?: number | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChatDetail: {
+            conversation: components["schemas"]["ChatSummary"];
+            messages: components["schemas"]["ChatMessageRead"][];
         };
         UserPatch: {
             /** @enum {string} */
             role?: "admin" | "reviewer" | "user";
             is_active?: boolean;
+        };
+        UserKbAccess: {
+            /** Format: uuid */
+            user_id: string;
+            kb_ids: string[];
+        };
+        UserKbAccessWrite: {
+            kb_ids?: string[];
+        };
+        LlmModel: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /** @enum {string} */
+            kind: "local" | "cloud";
+            base_url: string;
+            model: string;
+            has_api_key: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LlmModelWrite: {
+            label: string;
+            /** @enum {string} */
+            kind: "local" | "cloud";
+            model: string;
+            base_url?: string | null;
+            api_key?: string | null;
+        };
+        LlmModelPatch: {
+            label?: string;
+            /** @enum {string} */
+            kind?: "local" | "cloud";
+            model?: string;
+            base_url?: string | null;
+            api_key?: string | null;
+        };
+        LlmAssignment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            llm_model_id: string;
+            /** @enum {string} */
+            role: "admin" | "reviewer" | "user" | "public" | "api";
+            /** Format: uuid */
+            kb_id?: string | null;
+        };
+        LlmAssignmentWrite: {
+            /** Format: uuid */
+            llm_model_id: string;
+            /** @enum {string} */
+            role: "admin" | "reviewer" | "user" | "public" | "api";
+            /** Format: uuid */
+            kb_id?: string | null;
         };
         UserPage: {
             items: components["schemas"]["User"][];
@@ -768,6 +1166,8 @@ export interface components {
             actor_user_id?: string | null;
             action: string;
             target: string;
+            /** Format: uuid */
+            target_id?: string | null;
             metadata?: Record<string, never>;
             /** Format: date-time */
             created_at: string;
@@ -1281,7 +1681,10 @@ export interface operations {
     };
     scanInbox: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Target knowledge base; defaults to the configured Inbox. */
+                kb_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1296,6 +1699,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         enqueued: number;
+                        /** @default 0 */
+                        rejected: number;
                     };
                 };
             };
@@ -1347,6 +1752,54 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listOcrAttention: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OCR attention page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrAttentionPage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listFailedJobAttention: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Failed job page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedJobPage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     getDocument: {
@@ -1440,6 +1893,32 @@ export interface operations {
                     "application/json": components["schemas"]["ProcessingJob"][];
                 };
             };
+        };
+    };
+    listDocumentChunks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                doc_id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chunks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChunkPage"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     reprocessDocument: {
@@ -1583,6 +2062,75 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getAdminConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigSummary"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listChats: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chat conversations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chat transcript */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listUsers: {
         parameters: {
             query?: {
@@ -1620,6 +2168,226 @@ export interface operations {
         responses: {
             200: components["responses"]["User"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getUserKbAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Granted knowledge bases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserKbAccess"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setUserKbAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserKbAccessWrite"];
+            };
+        };
+        responses: {
+            /** @description Granted knowledge bases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserKbAccess"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listLlmModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Language models */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmModel"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createLlmModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmModelWrite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmModel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteLlmModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateLlmModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmModelPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmModel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listLlmAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmAssignment"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    assignLlm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmAssignmentWrite"];
+            };
+        };
+        responses: {
+            /** @description Assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmAssignment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    unassignLlm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listAuditLogs: {

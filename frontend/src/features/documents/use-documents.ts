@@ -35,7 +35,7 @@ export function useDocuments(filters: DocumentFilters) {
     ...apiQueries.documents(filters),
     refetchInterval: (current) => {
       const items = current.state.data?.items ?? [];
-      return items.some((item) => shouldPollDocument(item.status)) ? 5_000 : false;
+      return items.some((item) => shouldPollDocument(item.status)) ? 2_000 : false;
     },
   });
   const upload = useMutation({
@@ -69,7 +69,7 @@ export function useDocuments(filters: DocumentFilters) {
       mutationError === null ? null : adminErrorMessage(mutationError, "update the document"),
     refresh: () => query.refetch(),
     upload: (file: File, kbId: string) => upload.mutateAsync({ file, kbId }),
-    scan: () => scan.mutateAsync(),
+    scan: (kbId?: string) => scan.mutateAsync(kbId),
     reprocess: (id: string) => reprocess.mutateAsync(id),
     retry: (id: string) => retry.mutateAsync(id),
     archive: (id: string) => archive.mutateAsync(id),

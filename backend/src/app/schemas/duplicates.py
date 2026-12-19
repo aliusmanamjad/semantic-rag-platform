@@ -14,8 +14,12 @@ class DuplicateCandidateRead(BaseModel):
     id: uuid.UUID
     source_version_id: uuid.UUID
     matched_version_id: uuid.UUID
+    source_document_id: uuid.UUID | None = None
+    matched_document_id: uuid.UUID | None = None
     source_title: str | None = None
     matched_title: str | None = None
+    source_url: str | None = None
+    matched_url: str | None = None
     level: DuplicateLevel
     score: float = Field(ge=0, le=1)
     status: DuplicateStatus

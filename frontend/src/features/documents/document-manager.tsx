@@ -4,6 +4,13 @@ import { useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/states";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { adminErrorMessage } from "@/features/admin/errors";
 import { useKnowledgeBases } from "@/features/knowledge-bases/use-knowledge-bases";
 import { DocumentFiltersBar } from "./document-filters";
@@ -23,10 +30,14 @@ export function DocumentManager({ mode = "admin" }: Props = {}) {
   const canManage = mode === "admin";
   const [filters, setFilters] = useState<DocumentFilters>({ limit: PAGE_SIZE, offset: 0 });
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [scanKbId, setScanKbId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const knowledgeBases = useKnowledgeBases();
   const documents = useDocuments(filters);
+  const defaultScanKb =
+    knowledgeBases.items.find((item) => item.name === "Inbox") ?? knowledgeBases.items[0];
+  const effectiveScanKb = scanKbId !== "" ? scanKbId : (defaultScanKb?.id ?? "");
 
   const changeFilters = (next: DocumentFilters) => {
     setFilters({ ...next, limit: PAGE_SIZE, offset: 0 });
@@ -90,19 +101,36 @@ export function DocumentManager({ mode = "admin" }: Props = {}) {
         </Button>
         {canManage && (
           <>
+            <Select value={effectiveScanKb} onValueChange={setScanKbId}>
+              <SelectTrigger className="w-44" aria-label="Knowledge base for scan">
+                <SelectValue placeholder="Choose knowledge base" />
+              </SelectTrigger>
+              <SelectContent>
+                {knowledgeBases.items.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button
               type="button"
               variant="outline"
-              disabled={documents.mutating}
+              disabled={documents.mutating || effectiveScanKb === ""}
               onClick={() =>
                 void runAction(async () => {
-                  const result = await documents.scan();
+                  const result = await documents.scan(effectiveScanKb || undefined);
                   setActionError(null);
-                  setScanNotice(`Inbox scan queued ${result.enqueued} document(s).`);
+                  const rejected = result.rejected ?? 0;
+                  setScanNotice(
+                    rejected > 0
+                      ? `Inbox scan queued ${result.enqueued} document(s); ${rejected} invalid file(s) moved to the rejected folder.`
+                      : `Inbox scan queued ${result.enqueued} document(s).`,
+                  );
                 })
               }
             >
-              Scan inbox
+              Scan
             </Button>
             <Button type="button" onClick={() => setUploadOpen(true)}>
               Upload PDF
@@ -110,7 +138,11 @@ export function DocumentManager({ mode = "admin" }: Props = {}) {
           </>
         )}
       </div>
-      <WebCaptureCard knowledgeBases={knowledgeBases.items} readOnly={!canManage} />
+      <WebCaptureCard
+        knowledgeBases={knowledgeBases.items}
+        readOnly={!canManage}
+        documentBasePath={canManage ? "/admin" : "/reviewer"}
+      />
       <Card className="p-4">
         <DocumentFiltersBar
           knowledgeBases={knowledgeBases.items}

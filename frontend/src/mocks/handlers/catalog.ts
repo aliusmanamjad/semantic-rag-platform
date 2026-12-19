@@ -4,10 +4,12 @@ import {
   mockAdminStats,
   mockApiClients,
   mockAuditLogs,
+  mockConversations,
   mockDocumentDetail,
   mockDocuments,
   mockDuplicates,
   mockKnowledgeBases,
+  mockMessages,
   mockUser,
   mockUsers,
 } from "../fixtures";
@@ -110,6 +112,13 @@ function buildDetail(document: Document): DocumentDetail {
     document.status === "FAILED" ? "FAILED" : succeeded ? "SUCCEEDED" : "RUNNING";
   return {
     document,
+    provenance: {
+      kind: document.source_url === undefined || document.source_url === null ? "upload" : "web",
+      source_url: document.source_url ?? null,
+      original_filename: document.filename,
+      sha256: document.sha256 ?? null,
+      discovered_at: document.created_at,
+    },
     versions: [
       {
         id: versionId,
@@ -249,6 +258,50 @@ export const catalogHandlers = [
     recordAudit("INBOX_SCAN", "inbox");
     return HttpResponse.json({ enqueued: 0 }, { status: 202 });
   }),
+  http.get("/api/v1/documents/attention/ocr", () => {
+    const scanned = documents.find((item) => item.filename === "scanned-appendix.pdf");
+    const items =
+      scanned === undefined
+        ? []
+        : [
+            {
+              document_id: scanned.id,
+              document_title: scanned.title,
+              version_id: nextId(),
+              version_no: 1,
+              document_status: scanned.status,
+              version_status: scanned.status,
+              page_count: scanned.page_count ?? null,
+              ocr_pages: 2,
+              page_numbers: [1, 3],
+              source_url: scanned.source_url ?? null,
+              created_at: scanned.created_at,
+            },
+          ];
+    return HttpResponse.json({ items, total: items.length, limit: 20, offset: 0 });
+  }),
+  http.get("/api/v1/documents/attention/failed-jobs", () => {
+    const broken = documents.find((item) => item.filename === "broken-scan.pdf");
+    const items =
+      broken === undefined
+        ? []
+        : [
+            {
+              job_id: nextId(),
+              document_id: broken.id,
+              document_title: broken.title,
+              version_id: nextId(),
+              version_no: 1,
+              step: "EXTRACT",
+              attempt: 2,
+              error_code: broken.error_code ?? "EXTRACTION_FAILED",
+              error_message: broken.error_message ?? null,
+              finished_at: broken.updated_at,
+              source_url: broken.source_url ?? null,
+            },
+          ];
+    return HttpResponse.json({ items, total: items.length, limit: 20, offset: 0 });
+  }),
   http.get("/api/v1/documents/:doc_id", ({ params }) => {
     const document = findDocument(String(params.doc_id));
     return document === undefined ? notFound("Document") : HttpResponse.json(detailFor(document));
@@ -330,6 +383,41 @@ export const catalogHandlers = [
     return HttpResponse.json(candidate);
   }),
   http.get("/api/v1/admin/stats", () => HttpResponse.json(currentStats())),
+  http.get("/api/v1/admin/chats", () => {
+    const items = mockConversations.map((conversation) => ({
+      id: conversation.id,
+      title: conversation.title,
+      owner_email: mockUser.email,
+      public_session_id: null,
+      message_count: conversation.message_count,
+      last_message_at: conversation.updated_at,
+      created_at: conversation.created_at,
+    }));
+    return HttpResponse.json({ items, total: items.length, limit: 20, offset: 0 });
+  }),
+  http.get("/api/v1/admin/chats/:conversation_id", ({ params }) => {
+    const conversation = mockConversations.find((item) => item.id === params.conversation_id);
+    if (conversation === undefined) return notFound("Conversation");
+    return HttpResponse.json({
+      conversation: {
+        id: conversation.id,
+        title: conversation.title,
+        owner_email: mockUser.email,
+        public_session_id: null,
+        message_count: conversation.message_count,
+        last_message_at: conversation.updated_at,
+        created_at: conversation.created_at,
+      },
+      messages: mockMessages.map((message) => ({
+        id: message.id,
+        role: message.role === "assistant" ? "ASSISTANT" : "USER",
+        content: message.content,
+        source_count: message.sources.length,
+        status: "COMPLETE",
+        created_at: message.created_at,
+      })),
+    });
+  }),
   http.get("/api/v1/users", ({ request }) => HttpResponse.json(paginate(users, request))),
   http.patch("/api/v1/users/:user_id", async ({ params, request }) => {
     const user = users.find((item) => item.id === String(params.user_id));

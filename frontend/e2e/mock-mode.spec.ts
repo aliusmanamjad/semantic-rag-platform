@@ -4,7 +4,9 @@ const mocking = ["1", "true"].includes(process.env.NEXT_PUBLIC_API_MOCKING ?? ""
 
 test("mock banner and contract client are mode-correct", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Semantic RAG Platform" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Lahore Development Authority AI Assistant" }),
+  ).toBeVisible();
 
   const banner = page.getByRole("status", { name: /Mock API/ });
   if (mocking) {

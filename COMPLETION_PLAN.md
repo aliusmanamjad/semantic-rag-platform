@@ -137,3 +137,5 @@ The existing implementation is to be adapted, not rebuilt.
 - Reviewer experience: owner direction is to introduce a separate reviewer role and portal/workflow.
 
 **Status 2026-12-14:** the owner approved starting development per `SPRINTS.md`. Sprint 0 (baseline and safety) was executed: the existing worktree was verified and committed, migrations were replayed on `rag_test`, and backend/frontend suites were re-run. Sprint 1 (reviewer role and portal separation) is implemented, verified and committed locally. Sprint 2 (public LDA portal) is implemented and verified; public-KB corpus provisioning remains deployment work. D-069 remains proposed and unimplemented.
+
+**Status 2026-12-16:** Sprint 3 (document operations) is implemented and verified: reviewer OCR/failed-job attention queues, document provenance, duplicate source/match context, corrected admin stats, active-version retrieval contract and web re-ingest versioning. Backend 193 collected (191 passed / 2 opt-in skips on `rag_test`), Vitest 98, `next build` 23 routes, mock Playwright 17/17; details in `DEVELOPMENT_LOG.md`. It awaits owner acceptance at its gate before Sprint 4.

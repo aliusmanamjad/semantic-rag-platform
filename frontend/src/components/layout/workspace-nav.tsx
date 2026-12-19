@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ClipboardCheck,
-  Code2,
-  LayoutDashboard,
-  MessageSquare,
-  MessageSquareText,
-  ShieldCheck,
-} from "lucide-react";
+import { ClipboardCheck, Code2, Home, MessageSquare, MessageSquareText } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/hooks/use-session";
 import { publicChatEnabled } from "@/lib/config";
@@ -18,11 +11,6 @@ import { Sidebar, type SidebarItem } from "./sidebar";
 function items(role: User["role"] | undefined): SidebarItem[] {
   const base: SidebarItem[] = [
     {
-      href: "/dashboard",
-      label: "Dashboard",
-      icon: <LayoutDashboard className="size-4" aria-hidden="true" />,
-    },
-    {
       href: "/chat",
       label: "Chat",
       icon: <MessageSquare className="size-4" aria-hidden="true" />,
@@ -30,10 +18,10 @@ function items(role: User["role"] | undefined): SidebarItem[] {
     { href: "/api-info", label: "API info", icon: <Code2 className="size-4" aria-hidden="true" /> },
   ];
   if (role === "admin") {
-    base.push({
+    base.unshift({
       href: "/admin",
-      label: "Admin",
-      icon: <ShieldCheck className="size-4" aria-hidden="true" />,
+      label: "Home",
+      icon: <Home className="size-4" aria-hidden="true" />,
     });
   }
   if (role === "reviewer") {
@@ -57,7 +45,14 @@ export function WorkspaceNav() {
   const pathname = usePathname();
   const { user } = useSession();
   const sections = [{ items: items(user?.role) }];
-  return <Sidebar sections={sections} activeHref={pathname} title="Workspace" />;
+  return (
+    <Sidebar
+      sections={sections}
+      activeHref={pathname}
+      title="Workspace"
+      itemGapClassName="gap-[20px]"
+    />
+  );
 }
 
 export function WorkspaceMobileNav() {

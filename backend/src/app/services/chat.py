@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -23,12 +24,13 @@ from app.schemas.chat import (
 from app.services.access import AccessContext
 from app.services.chat_mappers import answer_read
 from app.services.conversations import ConversationService
+from app.services.llm_registry import LlmResolver
 from app.services.public_chat import PublicChatStore
 from app.services.retrieval import RetrievalService
 from rag.domain.answer import ChatRole, ChatTurn, RagAnswer, RagEvent, RagEventType
 from rag.domain.errors import DomainError, ValidationError
 from rag.domain.retrieval import RetrievedChunk
-from rag.services import rewrite_followup, stream_answer
+from rag.services import create_answer_service, rewrite_followup, stream_answer
 from rag.services.answer import AnswerService as RagAnswerService
 
 logger = logging.getLogger(__name__)
@@ -56,12 +58,14 @@ class ChatService:
         retrieval: RetrievalService,
         answers: RagAnswerService,
         public_history: PublicChatStore,
+        resolver: LlmResolver | None = None,
     ) -> None:
         self._settings = settings
         self._factory = factory
         self._retrieval = retrieval
         self._answers = answers
         self._public_history = public_history
+        self._resolver = resolver
 
     def prepare(self, payload: RagQueryRequest, context: AccessContext) -> PreparedChat:
         """Persist the user turn, resolve history and retrieve grounded evidence."""
@@ -84,9 +88,11 @@ class ChatService:
         content = ""
         final: RagAnswer | None = None
         complete = True
+        started = time.perf_counter()
+        first_token_ms: int | None = None
         try:
             events = stream_answer(
-                service=self._answers,
+                service=self._answer_service(context, prepared.chunks),
                 question=prepared.retrieval_question,
                 chunks=prepared.chunks,
                 history=prepared.history,
@@ -95,6 +101,8 @@ class ChatService:
             for event in events:
                 handled = self._handle(event, sources)
                 if event.type is RagEventType.TOKEN:
+                    if first_token_ms is None:
+                        first_token_ms = round((time.perf_counter() - started) * 1000)
                     content += event.delta
                 elif event.type is RagEventType.DONE and event.answer is not None:
                     final = event.answer
@@ -114,7 +122,31 @@ class ChatService:
             logger.exception("Chat streaming failed")
             yield self._frame_error("INTERNAL_ERROR")
         finally:
-            self._persist_assistant(prepared, context, content, sources, final, complete)
+            latency_ms = round((time.perf_counter() - started) * 1000)
+            self._persist_assistant(
+                prepared,
+                context,
+                content,
+                sources,
+                final,
+                complete,
+                latency_ms=latency_ms,
+                first_token_ms=first_token_ms,
+            )
+
+    def _answer_service(
+        self, context: AccessContext, chunks: Sequence[RetrievedChunk]
+    ) -> RagAnswerService:
+        """Use the model an administrator assigned to this role/KB, if any."""
+        if self._resolver is None:
+            return self._answers
+        selection = self._resolver.select(context, chunks)
+        if selection is None:
+            return self._answers
+        provider, llm_config = selection
+        return create_answer_service(
+            config=self._settings.answer_config, llm_config=llm_config, provider=provider
+        )
 
     def _handle(self, event: RagEvent, sources: list[SourceRead]) -> BaseModel | None:
         if event.type is RagEventType.TOKEN:
@@ -181,12 +213,20 @@ class ChatService:
         sources: list[SourceRead],
         final: RagAnswer | None,
         complete: bool,
+        *,
+        latency_ms: int | None = None,
+        first_token_ms: int | None = None,
     ) -> None:
         snapshot = list(sources) if final is None else answer_read(final).sources
         if prepared.conversation_id is not None and context.user is not None:
             with self._factory() as session:
                 ConversationService(self._settings, session).persist_assistant(
-                    prepared.conversation_id, content, snapshot, complete
+                    prepared.conversation_id,
+                    content,
+                    snapshot,
+                    complete,
+                    latency_ms=latency_ms,
+                    first_token_ms=first_token_ms,
                 )
         if context.public_session is not None and content:
             self._public_history.append(

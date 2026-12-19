@@ -2,7 +2,7 @@
 
 Sprints start only after owner approval of the change plan. Each sprint ends at a gate and must preserve the existing architecture.
 
-**Status 2026-12-14:** Sprint 0 executed and closed at baseline commit `a2c1ce3`. Sprint 1 (reviewer role and portal separation) is implemented, verified and committed locally. Sprint 2 (public LDA portal) is implemented and verified (landing, privacy notice, suggested questions, public-only short-circuit test, responsive + axe); it awaits owner acceptance at its gate. Public-KB corpus provisioning remains a deployment step.
+**Status 2026-12-16:** Sprint 0 executed and closed at baseline commit `a2c1ce3`. Sprint 1 (reviewer role and portal separation) and Sprint 2 (public LDA portal) are implemented, verified and accepted by the owner; public-KB corpus provisioning remains deployment work. Sprint 3 (document operations) is implemented and verified (attention queues, provenance, duplicate context, corrected stats, active-version retrieval contract) and awaits owner acceptance at its gate; its UI/backend checks are recorded in `DEVELOPMENT_LOG.md`.
 
 ## Sprint 0 - Baseline and safety
 

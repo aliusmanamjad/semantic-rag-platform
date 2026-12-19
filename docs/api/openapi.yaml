@@ -144,6 +144,13 @@ paths:
     post:
       tags: [documents]
       operationId: scanInbox
+      summary: Scan the inbox and LDA documents folders
+      parameters:
+        - name: kb_id
+          in: query
+          required: false
+          description: Target knowledge base; defaults to the configured Inbox.
+          schema: { type: string, format: uuid }
       responses:
         "202":
           description: Scan enqueued
@@ -154,6 +161,7 @@ paths:
                 required: [enqueued]
                 properties:
                   enqueued: { type: integer, minimum: 0 }
+                  rejected: { type: integer, minimum: 0, default: 0 }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/documents/web-captures:
     get:
@@ -185,6 +193,36 @@ paths:
               schema: { $ref: "#/components/schemas/WebIngestResult" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/documents/attention/ocr:
+    get:
+      tags: [documents]
+      operationId: listOcrAttention
+      summary: List versions with OCR-required pages
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: OCR attention page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OcrAttentionPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/documents/attention/failed-jobs:
+    get:
+      tags: [documents]
+      operationId: listFailedJobAttention
+      summary: List currently failed processing jobs
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Failed job page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FailedJobPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/documents/{doc_id}:
     parameters: [{ $ref: "#/components/parameters/DocId" }]
     get:
@@ -233,6 +271,22 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/ProcessingJob" } }
+  /api/v1/documents/{doc_id}/chunks:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    get:
+      tags: [documents]
+      operationId: listDocumentChunks
+      summary: List the chunks of a document's published (or newest) version
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Chunks
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChunkPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/documents/{doc_id}/reprocess:
     parameters: [{ $ref: "#/components/parameters/DocId" }]
     post:
@@ -314,6 +368,51 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AdminStats" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/config:
+    get:
+      tags: [admin]
+      operationId: getAdminConfig
+      summary: Active RAG pipeline configuration (read-only, no secrets)
+      responses:
+        "200":
+          description: Active configuration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigSummary" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/chats:
+    get:
+      tags: [admin]
+      operationId: listChats
+      summary: List chat conversations for review
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Chat conversations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/chats/{conversation_id}:
+    get:
+      tags: [admin]
+      operationId: getChat
+      summary: Review a chat transcript (audited)
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Chat transcript
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/users:
     get:
       tags: [admin]
@@ -337,6 +436,142 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/User" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/users/{user_id}/kb-access:
+    parameters: [{ $ref: "#/components/parameters/UserId" }]
+    get:
+      tags: [admin]
+      operationId: getUserKbAccess
+      summary: List a user's knowledge-base access
+      responses:
+        "200":
+          description: Granted knowledge bases
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserKbAccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [admin]
+      operationId: setUserKbAccess
+      summary: Replace a user's knowledge-base access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserKbAccessWrite" }
+      responses:
+        "200":
+          description: Granted knowledge bases
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserKbAccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/llm-models:
+    get:
+      tags: [llm]
+      operationId: listLlmModels
+      summary: List language models
+      responses:
+        "200":
+          description: Language models
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LlmModel" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [llm]
+      operationId: createLlmModel
+      summary: Register a language model
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LlmModelWrite" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LlmModel" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/llm-models/{model_id}:
+    parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [llm]
+      operationId: updateLlmModel
+      summary: Update a language model
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LlmModelPatch" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LlmModel" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [llm]
+      operationId: deleteLlmModel
+      summary: Delete a language model
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/llm-assignments:
+    get:
+      tags: [llm]
+      operationId: listLlmAssignments
+      summary: List model assignments
+      responses:
+        "200":
+          description: Assignments
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LlmAssignment" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [llm]
+      operationId: assignLlm
+      summary: Assign a model to a role and optional knowledge base
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LlmAssignmentWrite" }
+      responses:
+        "200":
+          description: Assignment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LlmAssignment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/llm-assignments/{assignment_id}:
+    parameters:
+      - name: assignment_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [llm]
+      operationId: unassignLlm
+      summary: Remove a model assignment
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/audit-logs:
     get:
       tags: [admin]
@@ -721,14 +956,38 @@ components:
         total: { type: integer, minimum: 0 }
         limit: { type: integer }
         offset: { type: integer }
+    Chunk:
+      type: object
+      required: [id, seq, text, page_start, page_end]
+      properties:
+        id: { type: string, format: uuid }
+        seq: { type: integer }
+        text: { type: string }
+        page_start: { type: integer }
+        page_end: { type: integer }
+    ChunkPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Chunk" } }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
     WebCaptureDocument:
       type: object
-      required: [filename, heading, status]
+      required: [filename, heading]
       properties:
         filename: { type: string }
         heading: { type: string }
-        status: { type: integer }
+        status: { type: [integer, "null"] }
         bytes: { type: [integer, "null"] }
+        document_id: { type: [string, "null"], format: uuid }
+        document_status:
+          type: [string, "null"]
+          enum:
+            [DISCOVERED, VALIDATING, EXTRACTING, OCR_PENDING, OCR_PROCESSING, NORMALIZING,
+             DUPLICATE_CHECK, REVIEW_REQUIRED, APPROVED, CHUNKING, EMBEDDING, INDEXING,
+             INDEXED, REJECTED, FAILED, null]
     WebCaptureSummary:
       type: object
       required: [available, page_count, document_count, documents]
@@ -750,6 +1009,7 @@ components:
       properties:
         pages_queued: { type: integer, minimum: 0 }
         documents_queued: { type: integer, minimum: 0 }
+        updated: { type: integer, minimum: 0, default: 0 }
         skipped: { type: integer, minimum: 0 }
     DocumentVersion:
       type: object
@@ -786,14 +1046,70 @@ components:
         char_count: { type: integer }
         ocr_engine: { type: [string, "null"] }
         ocr_version: { type: [string, "null"] }
+    DocumentProvenance:
+      type: object
+      required: [kind, original_filename, discovered_at]
+      properties:
+        kind: { type: string, enum: [web, upload] }
+        source_url: { type: [string, "null"] }
+        original_filename: { type: string }
+        sha256: { type: [string, "null"] }
+        discovered_at: { type: string, format: date-time }
     DocumentDetail:
       type: object
-      required: [document, versions, jobs, page_extractions]
+      required: [document, provenance, versions, jobs, page_extractions]
       properties:
         document: { $ref: "#/components/schemas/Document" }
+        provenance: { $ref: "#/components/schemas/DocumentProvenance" }
         versions: { type: array, items: { $ref: "#/components/schemas/DocumentVersion" } }
         jobs: { type: array, items: { $ref: "#/components/schemas/ProcessingJob" } }
         page_extractions: { type: array, items: { $ref: "#/components/schemas/PageExtraction" } }
+    OcrAttentionItem:
+      type: object
+      required: [document_id, document_title, version_id, version_no, document_status, version_status, ocr_pages, page_numbers, created_at]
+      properties:
+        document_id: { type: string, format: uuid }
+        document_title: { type: string }
+        version_id: { type: string, format: uuid }
+        version_no: { type: integer, minimum: 1 }
+        document_status: { type: string }
+        version_status: { type: string }
+        page_count: { type: [integer, "null"] }
+        ocr_pages: { type: integer, minimum: 0 }
+        page_numbers: { type: array, items: { type: integer, minimum: 1 } }
+        source_url: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    OcrAttentionPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/OcrAttentionItem" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    FailedJobItem:
+      type: object
+      required: [job_id, document_id, document_title, version_id, version_no, step, attempt]
+      properties:
+        job_id: { type: string, format: uuid }
+        document_id: { type: string, format: uuid }
+        document_title: { type: string }
+        version_id: { type: string, format: uuid }
+        version_no: { type: integer, minimum: 1 }
+        step: { type: string }
+        attempt: { type: integer, minimum: 1 }
+        error_code: { type: [string, "null"] }
+        error_message: { type: [string, "null"] }
+        finished_at: { type: [string, "null"], format: date-time }
+        source_url: { type: [string, "null"] }
+    FailedJobPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FailedJobItem" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
     DuplicateCandidate:
       type: object
       required: [id, source_version_id, matched_version_id, level, score, status, created_at]
@@ -801,8 +1117,12 @@ components:
         id: { type: string, format: uuid }
         source_version_id: { type: string, format: uuid }
         matched_version_id: { type: string, format: uuid }
+        source_document_id: { type: [string, "null"], format: uuid }
+        matched_document_id: { type: [string, "null"], format: uuid }
         source_title: { type: string }
         matched_title: { type: string }
+        source_url: { type: [string, "null"] }
+        matched_url: { type: [string, "null"] }
         level: { type: string, enum: [L1_EXACT, L2_CONTENT, L3_NEAR] }
         score: { type: number, minimum: 0, maximum: 1 }
         status: { type: string, enum: [PENDING, APPROVED, REJECTED] }
@@ -823,7 +1143,7 @@ components:
         note: { type: [string, "null"] }
     AdminStats:
       type: object
-      required: [documents_total, documents_indexed, documents_pending, ocr_required, duplicate_candidates, failed_jobs, chunks, embeddings]
+      required: [documents_total, documents_indexed, documents_pending, ocr_required, duplicate_candidates, failed_jobs, chunks, embeddings, conversations_total, conversations_active, chat_users, messages_total, assistant_messages, incomplete_messages, answers_with_sources, average_latency_ms, average_first_token_ms, top_documents]
       properties:
         documents_total: { type: integer }
         documents_indexed: { type: integer }
@@ -833,12 +1153,131 @@ components:
         failed_jobs: { type: integer }
         chunks: { type: integer }
         embeddings: { type: integer }
+        conversations_total: { type: integer }
+        conversations_active: { type: integer }
+        chat_users: { type: integer }
+        messages_total: { type: integer }
+        assistant_messages: { type: integer }
+        incomplete_messages: { type: integer }
+        answers_with_sources: { type: integer }
+        average_latency_ms: { type: [integer, "null"] }
+        average_first_token_ms: { type: [integer, "null"] }
+        top_documents: { type: array, items: { $ref: "#/components/schemas/QueriedDocument" } }
         recent_activity: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }
+    QueriedDocument:
+      type: object
+      required: [document_name, citations]
+      properties:
+        document_name: { type: string }
+        citations: { type: integer, minimum: 0 }
+    ConfigSummary:
+      type: object
+      required: [embedding_model, embedding_dim, chunk_size_chars, chunk_overlap_chars, retrieval_top_k, retrieval_min_score, llm_provider, llm_model]
+      properties:
+        embedding_model: { type: string }
+        embedding_dim: { type: integer }
+        chunk_size_chars: { type: integer }
+        chunk_overlap_chars: { type: integer }
+        retrieval_top_k: { type: integer }
+        retrieval_min_score: { type: number }
+        llm_provider: { type: string }
+        llm_model: { type: string }
+    ChatSummary:
+      type: object
+      required: [id, title, message_count, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        owner_email: { type: [string, "null"] }
+        public_session_id: { type: [string, "null"], format: uuid }
+        message_count: { type: integer, minimum: 0 }
+        last_message_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    ChatPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ChatSummary" } }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
+    ChatMessageRead:
+      type: object
+      required: [id, role, content, source_count, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [USER, ASSISTANT] }
+        content: { type: string }
+        source_count: { type: integer, minimum: 0 }
+        status: { type: string, enum: [COMPLETE, INCOMPLETE, FAILED] }
+        latency_ms: { type: [integer, "null"] }
+        first_token_ms: { type: [integer, "null"] }
+        created_at: { type: string, format: date-time }
+    ChatDetail:
+      type: object
+      required: [conversation, messages]
+      properties:
+        conversation: { $ref: "#/components/schemas/ChatSummary" }
+        messages: { type: array, items: { $ref: "#/components/schemas/ChatMessageRead" } }
     UserPatch:
       type: object
       properties:
         role: { type: string, enum: [admin, reviewer, user] }
         is_active: { type: boolean }
+    UserKbAccess:
+      type: object
+      required: [user_id, kb_ids]
+      properties:
+        user_id: { type: string, format: uuid }
+        kb_ids: { type: array, items: { type: string, format: uuid } }
+    UserKbAccessWrite:
+      type: object
+      properties:
+        kb_ids: { type: array, items: { type: string, format: uuid } }
+    LlmModel:
+      type: object
+      required: [id, label, kind, base_url, model, has_api_key, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        kind: { type: string, enum: [local, cloud] }
+        base_url: { type: string }
+        model: { type: string }
+        has_api_key: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    LlmModelWrite:
+      type: object
+      required: [label, kind, model]
+      properties:
+        label: { type: string, minLength: 1 }
+        kind: { type: string, enum: [local, cloud] }
+        model: { type: string, minLength: 1 }
+        base_url: { type: [string, "null"] }
+        api_key: { type: [string, "null"] }
+    LlmModelPatch:
+      type: object
+      properties:
+        label: { type: string }
+        kind: { type: string, enum: [local, cloud] }
+        model: { type: string }
+        base_url: { type: [string, "null"] }
+        api_key: { type: [string, "null"] }
+    LlmAssignment:
+      type: object
+      required: [id, llm_model_id, role]
+      properties:
+        id: { type: string, format: uuid }
+        llm_model_id: { type: string, format: uuid }
+        role: { type: string, enum: [admin, reviewer, user, public, api] }
+        kb_id: { type: [string, "null"], format: uuid }
+    LlmAssignmentWrite:
+      type: object
+      required: [llm_model_id, role]
+      properties:
+        llm_model_id: { type: string, format: uuid }
+        role: { type: string, enum: [admin, reviewer, user, public, api] }
+        kb_id: { type: [string, "null"], format: uuid }
     UserPage:
       type: object
       required: [items, total, limit, offset]
@@ -859,6 +1298,10 @@ components:
           description: Null for automated system events.
         action: { type: string }
         target: { type: string }
+        target_id:
+          type: string
+          format: uuid
+          nullable: true
         metadata: { type: object }
         created_at: { type: string, format: date-time }
     AuditLogPage:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.db.enums import KBAccessLevel
 from app.db.models.auth import User
@@ -55,12 +56,25 @@ def test_kb_visibility_is_filtered_in_sql(
             ]
         )
         session.commit()
+        shared_id = session.scalar(
+            select(KnowledgeBase.id).where(KnowledgeBase.name == "Shared")
+        )
 
     assert client.get("/api/v1/knowledge-bases").status_code == 401
     sign_in(regular_user.email)
     visible = client.get("/api/v1/knowledge-bases")
     assert visible.status_code == 200
-    assert {item["name"] for item in visible.json()} == {"Shared", "Open"}
+    assert {item["name"] for item in visible.json()} == {"Open"}
+
+    sign_in(admin_user.email)
+    granted = client.put(
+        f"/api/v1/users/{regular_user.id}/kb-access", json={"kb_ids": [str(shared_id)]}
+    )
+    assert granted.status_code == 200, granted.text
+
+    sign_in(regular_user.email)
+    after_grant = client.get("/api/v1/knowledge-bases")
+    assert {item["name"] for item in after_grant.json()} == {"Shared", "Open"}
 
     sign_in(admin_user.email)
     all_items = client.get("/api/v1/knowledge-bases")

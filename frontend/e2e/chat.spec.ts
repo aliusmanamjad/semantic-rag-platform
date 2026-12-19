@@ -8,7 +8,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel("Email").fill("admin@example.invalid");
   await page.getByLabel("Password").fill("fixture-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/admin");
 }
 
 test("chat requires a session via the UX guard", async ({ page }) => {

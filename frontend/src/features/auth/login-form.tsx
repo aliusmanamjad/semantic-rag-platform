@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -12,10 +11,10 @@ import { Label } from "@/components/ui/label";
 import { queryKeys } from "@/lib/api/query-keys";
 import { authErrorMessage } from "./errors";
 import { login } from "./api";
-import { safeNextPath } from "./redirect";
+import { landingFor, safeNextPath } from "./redirect";
 import { loginSchema, type LoginFormValues } from "./schemas";
 
-export function LoginForm({ registrationEnabled }: { registrationEnabled: boolean }) {
+export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -30,7 +29,8 @@ export function LoginForm({ registrationEnabled }: { registrationEnabled: boolea
     mutationFn: login,
     onSuccess: (user) => {
       queryClient.setQueryData(queryKeys.me, user);
-      router.replace(safeNextPath(searchParams.get("next")));
+      const next = searchParams.get("next");
+      router.replace(next === null ? landingFor(user.role) : safeNextPath(next));
     },
     onError: (error: unknown) => setFormError(authErrorMessage(error, "login")),
   });
@@ -88,17 +88,6 @@ export function LoginForm({ registrationEnabled }: { registrationEnabled: boolea
       <Button type="submit" className="w-full" disabled={mutation.isPending}>
         {mutation.isPending ? "Signing in…" : "Sign in"}
       </Button>
-      {registrationEnabled && (
-        <p className="text-center text-sm text-muted-foreground">
-          Need an account?{" "}
-          <Link
-            href="/register"
-            className="text-primary underline underline-offset-4 hover:opacity-80"
-          >
-            Create one
-          </Link>
-        </p>
-      )}
     </form>
   );
 }

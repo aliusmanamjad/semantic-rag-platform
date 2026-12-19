@@ -25,13 +25,17 @@ from app.services.api_clients import ApiClientService
 from app.services.auth import AuthService
 from app.services.catalog import KnowledgeBaseService
 from app.services.chat import ChatService
+from app.services.chat_review import ChatReviewService
 from app.services.conversations import ConversationService
 from app.services.document_actions import DocumentLifecycleService
+from app.services.document_attention import DocumentAttentionService
 from app.services.duplicates import DuplicateService
+from app.services.llm_registry import LlmRegistryService, LlmResolver
 from app.services.ops import ReadinessService
 from app.services.public_chat import PublicChatStore
 from app.services.public_sessions import PublicSessionService
 from app.services.retrieval import RetrievalService
+from app.services.web_captures import WebCaptureService
 from app.services.web_ingest import WebCorpusIngestor
 from rag.domain.errors import ForbiddenError, UnauthorizedError
 from rag.ports import EmbeddingProvider, FileStore, LlmProvider, LocalFileStore, ProcessingQueue
@@ -217,6 +221,18 @@ def web_ingest_service_dependency(
     return WebCorpusIngestor(request.app.state.settings, session, file_store, queue)
 
 
+def web_capture_service_dependency(request: Request, session: SessionDep) -> WebCaptureService:
+    return WebCaptureService(session, request.app.state.settings)
+
+
+def document_attention_service_dependency(session: SessionDep) -> DocumentAttentionService:
+    return DocumentAttentionService(session)
+
+
+def chat_review_service_dependency(session: SessionDep) -> ChatReviewService:
+    return ChatReviewService(session)
+
+
 def duplicate_service_dependency(request: Request, session: SessionDep) -> DuplicateService:
     return DuplicateService(session, request.app.state.processing_queue)
 
@@ -268,7 +284,8 @@ def public_context(
 ) -> AccessContext:
     limiter.check(request_client_ip(request, request.app.state.settings))
     session = PublicSessionService.authenticate(factory, request.cookies.get("pubsid"))
-    return AccessContext(public_session=session)
+    scope = request.app.state.settings.public_chat_kb_id_list
+    return AccessContext(public_session=session, scope_kb_ids=scope or None)
 
 
 PublicContextDep = Annotated[AccessContext, Depends(public_context)]
@@ -300,9 +317,22 @@ def chat_service_dependency(
     factory: Annotated[sessionmaker[Session], Depends(session_factory_dependency)],
     retrieval: Annotated[RetrievalService, Depends(retrieval_service_dependency)],
     answers: AnswerServiceDep,
+    resolver: Annotated[LlmResolver, Depends(llm_resolver_dependency)],
 ) -> ChatService:
     store: PublicChatStore = request.app.state.public_chat_store
-    return ChatService(request.app.state.settings, factory, retrieval, answers, store)
+    return ChatService(request.app.state.settings, factory, retrieval, answers, store, resolver)
+
+
+def llm_registry_service_dependency(session: SessionDep) -> LlmRegistryService:
+    return LlmRegistryService(session)
+
+
+def llm_resolver_dependency(
+    request: Request,
+    factory: Annotated[sessionmaker[Session], Depends(session_factory_dependency)],
+    client: Annotated[httpx.Client, Depends(http_client_dependency)],
+) -> LlmResolver:
+    return LlmResolver(request.app.state.settings, factory, client)
 
 
 def public_session_service_dependency(

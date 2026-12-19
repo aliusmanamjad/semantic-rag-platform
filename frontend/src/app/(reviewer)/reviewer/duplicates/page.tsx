@@ -11,7 +11,7 @@ export default function ReviewerDuplicatesPage() {
         title="Duplicate review"
         description="Approve or reject candidate matches reported by the API. Decisions are append-only and audited."
       />
-      <DuplicateManager />
+      <DuplicateManager basePath="/reviewer" />
     </>
   );
 }

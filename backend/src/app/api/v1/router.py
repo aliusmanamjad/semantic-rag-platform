@@ -10,6 +10,7 @@ from app.api.v1.conversations import router as conversations_router
 from app.api.v1.documents import router as documents_router
 from app.api.v1.duplicates import router as duplicates_router
 from app.api.v1.knowledge_bases import router as knowledge_bases_router
+from app.api.v1.llm import router as llm_router
 from app.api.v1.public import router as public_router
 from app.api.v1.rag_chat import router as rag_chat_router
 
@@ -19,6 +20,7 @@ router.include_router(knowledge_bases_router)
 router.include_router(documents_router)
 router.include_router(duplicates_router)
 router.include_router(admin_router)
+router.include_router(llm_router)
 router.include_router(conversations_router)
 router.include_router(rag_chat_router)
 router.include_router(public_router)

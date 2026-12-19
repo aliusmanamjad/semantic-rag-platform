@@ -3,10 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminErrorMessage } from "@/features/admin/errors";
 import { useSession } from "@/hooks/use-session";
-import { updateUser } from "@/lib/api/mutations";
+import { setUserKbAccess, updateUser } from "@/lib/api/mutations";
 import { apiQueries } from "@/lib/api/queries";
 import { queryKeys, type QueryFilters } from "@/lib/api/query-keys";
-import type { User, UserPatch } from "@/lib/api/types";
+import type { User, UserKbAccess, UserPatch } from "@/lib/api/types";
 
 const PAGE_SIZE = 20;
 
@@ -20,6 +20,7 @@ export interface UsersController {
   mutating: boolean;
   refresh: () => Promise<void>;
   update: (id: string, body: UserPatch) => Promise<User>;
+  updateKbAccess: (id: string, kbIds: string[]) => Promise<UserKbAccess>;
   message: string | null;
   clearMessage: () => void;
   currentUserId?: string;
@@ -38,10 +39,19 @@ export function useUsers(offset: number): UsersController {
       void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
     },
   });
+  const kbAccess = useMutation({
+    mutationFn: ({ id, kbIds }: { id: string; kbIds: string[] }) => setUserKbAccess(id, kbIds),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.userKbAccess(variables.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.usersRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auditLogsRoot });
+    },
+  });
 
   const error = query.error === null ? null : adminErrorMessage(query.error, "load users");
+  const mutationError = update.error ?? kbAccess.error;
   const message =
-    update.error === null ? null : adminErrorMessage(update.error, "update user access");
+    mutationError === null ? null : adminErrorMessage(mutationError, "update user access");
 
   return {
     items: query.data?.items ?? [],
@@ -50,13 +60,17 @@ export function useUsers(offset: number): UsersController {
     limit: PAGE_SIZE,
     isLoading: query.isPending,
     error,
-    mutating: update.isPending,
+    mutating: update.isPending || kbAccess.isPending,
     refresh: async () => {
       await query.refetch();
     },
     update: (id, body) => update.mutateAsync({ id, body }),
+    updateKbAccess: (id, kbIds) => kbAccess.mutateAsync({ id, kbIds }),
     message,
-    clearMessage: () => update.reset(),
+    clearMessage: () => {
+      update.reset();
+      kbAccess.reset();
+    },
     currentUserId: session.user?.id,
   };
 }

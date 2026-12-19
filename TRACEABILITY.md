@@ -4,7 +4,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 | ID | Pri | Phase | Status | Implementation | Tests |
 |---|---|---|---|---|---|
 | FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete | Vitest KB schema; Playwright KB CRUD; API `test_kb_crud_requires_admin` |
-| FR-ADM-01 | M | 8 | ☑ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
+| FR-ADM-01 | M | 8 | ☑ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete; Sprint 3 corrects indexed/OCR/duplicate/failed counts to non-archived current state | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
 | FR-ADM-02 | M | 8 | ☑ | Backend user list/role change/deactivate (B2) and F6 admin users UI (self-edit blocked, role/status dialog, pagination) | API `test_admin_stats_users_and_audit_logs`; Vitest `user-table.test.tsx`, `users/schemas.test.ts`; Playwright F7 role change plus disabled self-edit and axe |
 | FR-ADM-03 | M | 8 | ☑ | Backend append-only audit log endpoint (B2) with SQL `action`/`target` filters and F6 audit table + filter form | API `test_admin_stats_users_and_audit_logs` (filtered and empty); Vitest `audit-log-table.test.tsx`, `schemas.test.ts` |
 | NFR-REL-01 | M | 3 | ☑ | CAS/idempotent resumable steps and per-step retry (B2–B4), atomic chunk replacement (B5), resumable batched embedding upserts and atomic `INDEXED` after verified counts (B6) | Unit lifecycle tests; B3/B4/B5 retry integration tests; `test_partial_embedding_batches_are_resumed_on_retry`; `test_index_refuses_mismatched_counts_and_retry_recovers` |
@@ -21,7 +21,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 | FR-ING-05 | M | 3 | ☑ | Content-addressed immutable originals (B2, D-037) | Unit file-store test; originals untouched in B4 fixtures |
 | FR-ING-06 | M | 3 | ☑ | 15-state lifecycle, CAS steps, per-step retry, stored errors (B2–B4) | Unit `test_lifecycle_transitions_and_retry`; B3/B4 retry integration tests |
 | FR-ING-07 | M | 3 | ☑ | Reprocess creates a new immutable version (B2) | API `test_reprocess_creates_new_version` |
-| FR-ING-08 | M | 3 | ☑ | UI status/jobs/errors/extraction detail (F5) plus B3 per-page extraction/OCR records and text artifacts | Playwright document detail; API documents tests; B3 integration tests |
+| FR-ING-08 | M | 3 | ☑ | UI status/jobs/errors/extraction detail (F5) plus B3 per-page extraction/OCR records and text artifacts; Sprint 3 adds document provenance (web/upload, source URL, SHA-256, discovered time) and an OCR-attention summary to the detail view | Playwright document detail; API documents tests; API `test_document_detail_reports_provenance_and_duplicate_context`; Vitest `source-provenance.test.tsx`/`ocr-attention-card.test.tsx`; B3 integration tests |
 | FR-EXT-01 | M | 4 | ☑ | `PyMuPdfExtractor` reads native text per page with `sort=True`; page numbers preserved through normalization (D-040) | Unit classification tests on digital/mixed fixtures; integration page assertions |
 | FR-EXT-02 | M | 4 | ☑ | Configurable min chars, replacement-char ratio, alnum ratio and image coverage; `NATIVE`/`OCR_REQUIRED`/`UNCERTAIN` (D-039) | Unit threshold tests; OCR-disabled test; corrupt/encrypted rejection tests |
 | FR-OCR-01 | M | 4 | ☑ | `OcrEngine` port; OCRmyPDF+Tesseract builds a subset of only flagged pages (D-040) | Mixed-PDF integration asserts OCR called for page 2 only; real OCR smoke on scanned fixture |
@@ -31,12 +31,12 @@ Requirement → phase → status → code → tests. Update on every completed t
 | FR-DUP-02 | M | 5 | ☑ | Case-folded, whitespace-collapsed canonical-text SHA-256 stored in `text_sha256`; different bytes with identical text produce L2 | Unit fingerprint invariance test; `test_renamed_bytes_produce_l2_candidate` |
 | FR-DUP-03 | M | 5 | ☑ | Deterministic 5-word-shingle MinHash and configurable Jaccard threshold; strongest level wins per matched version | Unit threshold/near/topic tests; `test_near_duplicate_produces_l3_candidate`; `test_same_topic_different_document_is_approved` |
 | FR-DUP-04 | M | 5 | ☑ | Any hit → `REVIEW_REQUIRED`; all decisions settled → `APPROVED` only on a clean sweep, else `REJECTED`; no silent overwrite (D-043) | F5 Playwright decision flow; B4 decision integration tests; API append-only decision test |
-| FR-DUP-05 | M | 5 | ☑ | Candidates and append-only decisions with audit events; no per-decision history endpoint in contract (D-030) | B4 decision test asserts two distinct recorded outcomes and 409 on replay; API audit-log test |
+| FR-DUP-05 | M | 5 | ☑ | Candidates and append-only decisions with audit events; no per-decision history endpoint in contract (D-030). Sprint 3 adds source/matched document IDs and source URLs to the candidate read and links them from the decision table | B4 decision test asserts two distinct recorded outcomes and 409 on replay; API audit-log test; `test_document_detail_reports_provenance_and_duplicate_context` |
 | FR-RAG-01 | M | 6 | ☑ | Configurable recursive page-aware splitter with size/overlap/separators, contiguous `seq`, exact page ranges and persisted embedding model ID (B5/B6, D-044/D-046) | Unit chunking tests; three-case deterministic chunking eval; B4/B5 integration retry/review tests; `test_embed_and_index_activate_version` |
 | FR-RAG-02 | M | 6 | ☑ | Provider-independent batched embeddings, transient retry, failed-batch resume, model/dim validation and no mixed models per version (B6, D-045/D-046) | `test_b6_embedding.py`, `test_b6_embedding_provider.py`, `test_partial_embedding_batches_are_resumed_on_retry` |
 | FR-RAG-03 | M | 6 | ☑ | pgvector cosine/HNSW storage with chunk/version/document IDs in the existing schema; no migration (B6) | `test_embed_and_index_activate_version`; B6 retrieval integration tests; `alembic check` |
 | FR-RAG-04 | M | 6 | ☑ | Top-k, `RETRIEVAL_MIN_SCORE`, `HNSW_EF_SEARCH` and SQL KB/document/access/status filters (B6); X1 real-corpus e5 eval recorded hit@5 0.80 / MRR 0.70 (5 answerable, one miss); `RETRIEVAL_MIN_SCORE` calibrated to 0.83 on a 20-case real-corpus eval (band 0.8063-0.8487, hit@5 0.833, MRR 0.736; D-071) | `test_b6_retrieval.py` unit/integration; `tests/eval/test_retrieval_eval.py`; `tests/eval/test_real_retrieval_eval.py` (opt-in); X1 rerun pending |
-| FR-RAG-05 | M | 6 | ☑ | Only the active `INDEXED` version is searchable; reprocess keeps the old pointer until the new version is indexed (B6) | `test_only_active_indexed_versions_are_retrievable`; `complete_index` count guard |
+| FR-RAG-05 | M | 6 | ☑ | Only the active `INDEXED` version is searchable; reprocess keeps the old pointer until the new version is indexed (B6). Sprint 3 tightened the SQL filter to the active version's status only, so a newer version in review cannot hide already-indexed content | `test_only_active_indexed_versions_are_retrievable`; `test_active_indexed_version_survives_newer_review_state`; `complete_index` count guard |
 | FR-RAG-06 | M | 7 | ☑ | Versioned prompt files, grounded LLM answer and configured uncertainty text; no LLM call when retrieval returns no evidence (D-048). The original X1 no-evidence question returned 5 chunks at 0.30 and made a real LLM call (AC4 FAIL); after the 0.83 calibration (D-071) the 2026-12-09 rerun returned `NO_EVIDENCE` with 0 sources in 0.88 s and no LLM call | `test_no_evidence_never_calls_llm`; B7 answer eval `no-evidence`; retrieval eval no-answer case; `tests/eval/test_real_retrieval_eval.py`; X1 rerun in `DEVELOPMENT_LOG.md` |
 | FR-RAG-07 | M | 7 | ☑ | `RagAnswer` with answer, source snapshots (document/page/chunk/score), retrieval metadata and evidence level; mapped to the OpenAPI schema; X1 live SSE returned 5 real sources and `GROUNDED` for all four questions | B7 answer/API tests assert `GROUNDED`, sources and persisted snapshots; X1 live run. Note: valid citations do not guarantee answer correctness (Q2/Q3 cited the wrong tables) |
 | FR-RAG-08 | M | 7 | ☑ | Evidence is untrusted data in a delimited prompt section; invented citations are stripped and the answer becomes `UNCERTAIN` (D-048) | `test_invalid_citation_is_removed_and_answer_is_uncertain`; answer eval `injection-in-evidence` and `invalid-citation` |
@@ -190,3 +190,21 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 | LDA-WIDGET-01 | ADD | Public chat API/session exists | Add embed route/script, CSP/origin policy and public KB allow-list |
 | LDA-BRAND-01 | KEEP / TWEAK | Premium design system and existing LDA branding | Controlled token/asset changes only |
 | LDA-BASE-01 | DONE (2026-12-11) | Dirty worktree with verified web-ingestion and audit work | Committed `a2c1ce3`; migration down/up on `rag_test`; backend 181 passed / 2 opt-in skips; frontend 81 tests, lint/typecheck/build; docs reconciled; tree clean |
+
+## Document operations follow-up (2026-12-18)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| LDA-DOC-02 | DONE | Captured files show live library status joined by source URL; alphabetical document ordering; 2 s polling while processing; INDEXED renders the pipeline stepper complete | Backend unit 	est_web_captures.py and API 	est_documents.py/	est_reviewer.py (13 passed on disposable `rag_test`); frontend documents Vitest 7 files / 17 tests; live API check (39/39 captured files INDEXED, alphabetical first page, public session 201) |
+
+## Knowledge-base access (2026-12-18)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| LDA-KB-01 | DONE | Per-user KB grants (user_kb_access, admin GET/PUT /users/{user_id}/kb-access); regular users retrieve only granted + public KBs; staff keep full scope; API keys pinned via pi_client_kbs; public chatbot pinnable with PUBLIC_CHAT_KB_IDS; scan targets a chosen KB | Backend 	est_kb_access.py, 	est_documents.py, 	est_admin.py, 	est_auth.py (33 passed on disposable `rag_test`); frontend 38 files / 108 Vitest tests, tsc/eslint clean; live admin grant round-trip |
+
+## LLM model selection (2026-12-18)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| LDA-LLM-02 | DONE | LLM registry + role/KB assignments; chat resolves per principal role and evidence KB; admin UI at `/admin/llm` (side panel); API key write-only | Backend 174 API+unit tests on disposable `rag_test`; frontend 40 files / 114 Vitest tests, tsc/eslint/prettier clean; live admin registration |

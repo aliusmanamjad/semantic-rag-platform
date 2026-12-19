@@ -16,9 +16,13 @@ from app.db.models.catalog import (
     PageExtraction,
     ProcessingJob,
 )
+from app.db.models.rag import Chunk
 from app.schemas.documents import (
+    ChunkPage,
+    ChunkRead,
     DocumentDetail,
     DocumentPage,
+    DocumentProvenance,
     DocumentRead,
     DocumentVersionRead,
     PageExtractionRead,
@@ -74,7 +78,9 @@ class DocumentService:
             statement = statement.where(Document.status == self._parse_status(status))
         total = self._session.scalar(select(func.count()).select_from(statement.subquery())) or 0
         rows = self._session.scalars(
-            statement.order_by(Document.created_at.desc()).limit(limit).offset(offset)
+            statement.order_by(func.lower(Document.title).asc(), Document.created_at.desc())
+            .limit(limit)
+            .offset(offset)
         ).all()
         return DocumentPage(
             items=[DocumentRead.model_validate(row) for row in rows],
@@ -113,6 +119,39 @@ class DocumentService:
         self._enqueue(version_id, DomainJobStep.VALIDATE)
         return document
 
+    def chunks(
+        self, context: AccessContext, doc_id: uuid.UUID, limit: int, offset: int
+    ) -> ChunkPage:
+        """List the chunks of a visible document's published (or newest) version."""
+        document = self._visible_document(context, doc_id, include_archived=context.is_staff)
+        version_id = document.active_version_id or self._session.scalar(
+            select(DocumentVersion.id)
+            .where(DocumentVersion.document_id == document.id)
+            .order_by(DocumentVersion.version_no.desc())
+            .limit(1)
+        )
+        if version_id is None:
+            return ChunkPage(items=[], total=0, limit=limit, offset=offset)
+        total = (
+            self._session.scalar(
+                select(func.count()).select_from(Chunk).where(Chunk.version_id == version_id)
+            )
+            or 0
+        )
+        rows = self._session.scalars(
+            select(Chunk)
+            .where(Chunk.version_id == version_id)
+            .order_by(Chunk.seq)
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        return ChunkPage(
+            items=[ChunkRead.model_validate(row) for row in rows],
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
+
     def detail(self, context: AccessContext, doc_id: uuid.UUID) -> DocumentDetail:
         document = self._visible_document(context, doc_id, include_archived=context.is_staff)
         versions = self._session.scalars(
@@ -132,6 +171,13 @@ class DocumentService:
         ).all()
         return DocumentDetail(
             document=DocumentRead.model_validate(document),
+            provenance=DocumentProvenance(
+                kind="web" if document.source_url else "upload",
+                source_url=document.source_url,
+                original_filename=document.filename,
+                sha256=document.sha256,
+                discovered_at=document.created_at,
+            ),
             versions=[DocumentVersionRead.model_validate(row) for row in versions],
             jobs=[ProcessingJobRead.model_validate(row) for row in jobs],
             page_extractions=[

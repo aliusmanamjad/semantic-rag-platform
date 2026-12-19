@@ -134,8 +134,10 @@ class PgVectorStore:
             .join(Document, Document.id == DocumentVersion.document_id)
             .where(
                 ChunkEmbedding.model_id == self._settings.embedding_model,
+                # The active version is the retrieval contract: a newer version
+                # may be processing or awaiting duplicate review without hiding
+                # content that is already indexed and published.
                 DocumentVersion.status == DocumentStatus.INDEXED,
-                Document.status == DocumentStatus.INDEXED,
                 Document.archived_at.is_(None),
                 Document.active_version_id == DocumentVersion.id,
                 Document.kb_id.in_(request.allowed_kb_ids),

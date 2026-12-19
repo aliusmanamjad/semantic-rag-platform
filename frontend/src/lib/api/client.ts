@@ -6,7 +6,7 @@ export type ApiPath = keyof paths & string;
 export type ApiRequestPath = ApiPath | `${ApiPath}?${string}`;
 
 export function withQuery(
-  path: ApiPath,
+  path: ApiRequestPath,
   filters: Record<string, string | number | boolean | undefined>,
 ): ApiRequestPath {
   const params = new URLSearchParams();

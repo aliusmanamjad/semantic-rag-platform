@@ -10,6 +10,8 @@ from app.db.models.catalog import (
     ProcessingJob,
 )
 from app.db.models.chat import Conversation, Message
+from app.db.models.config import ConfigOverride
+from app.db.models.llm import LlmAssignment, LlmModel
 from app.db.models.rag import Chunk, ChunkEmbedding, DuplicateCandidate, DuplicateDecision
 
 __all__ = [
@@ -18,12 +20,15 @@ __all__ = [
     "AuditLog",
     "Chunk",
     "ChunkEmbedding",
+    "ConfigOverride",
     "Conversation",
     "Document",
     "DocumentVersion",
     "DuplicateCandidate",
     "DuplicateDecision",
     "KnowledgeBase",
+    "LlmAssignment",
+    "LlmModel",
     "Message",
     "PageExtraction",
     "ProcessingJob",

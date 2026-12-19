@@ -16,16 +16,25 @@ import type {
   AdminStats,
   ApiClient,
   AuditLogPage,
+  ChatDetail,
+  ChatPage,
+  ConfigSummary,
   Conversation,
   ConversationPage,
+  ChunkPage,
   DocumentDetail,
   DocumentPage,
   DocumentVersion,
   DuplicatePage,
+  FailedJobPage,
   KnowledgeBase,
+  LlmAssignment,
+  LlmModel,
   MessagePage,
+  OcrAttentionPage,
   ProcessingJob,
   User,
+  UserKbAccess,
   UserPage,
   WebCaptureSummary,
 } from "./types";
@@ -52,10 +61,35 @@ export const apiQueries = {
     queryKey: queryKeys.webCaptures,
     queryFn: () => apiFetch<WebCaptureSummary>("/api/v1/documents/web-captures"),
   }),
+  ocrAttention: (filters: QueryFilters = {}) => ({
+    queryKey: queryKeys.ocrAttention(filters),
+    queryFn: () =>
+      apiFetch<OcrAttentionPage>(withQuery("/api/v1/documents/attention/ocr", filters)),
+  }),
+  failedJobAttention: (filters: QueryFilters = {}) => ({
+    queryKey: queryKeys.failedJobAttention(filters),
+    queryFn: () =>
+      apiFetch<FailedJobPage>(withQuery("/api/v1/documents/attention/failed-jobs", filters)),
+  }),
   document: (documentId: string) => ({
     queryKey: queryKeys.document(documentId),
     queryFn: () =>
       apiFetch<DocumentDetail>(apiPath("/api/v1/documents/{doc_id}", { doc_id: documentId })),
+  }),
+  adminChats: (filters: QueryFilters = {}) => ({
+    queryKey: queryKeys.adminChats(filters),
+    queryFn: () => apiFetch<ChatPage>(withQuery("/api/v1/admin/chats", filters)),
+  }),
+  pipelineConfig: () => ({
+    queryKey: queryKeys.pipelineConfig,
+    queryFn: () => apiFetch<ConfigSummary>("/api/v1/admin/config"),
+  }),
+  adminChat: (conversationId: string) => ({
+    queryKey: queryKeys.adminChat(conversationId),
+    queryFn: () =>
+      apiFetch<ChatDetail>(
+        apiPath("/api/v1/admin/chats/{conversation_id}", { conversation_id: conversationId }),
+      ),
   }),
   documentVersions: (documentId: string) => ({
     queryKey: queryKeys.documentVersions(documentId),
@@ -69,6 +103,13 @@ export const apiQueries = {
     queryFn: () =>
       apiFetch<ProcessingJob[]>(apiPath("/api/v1/documents/{doc_id}/jobs", { doc_id: documentId })),
   }),
+  documentChunks: (documentId: string, filters: QueryFilters = {}) => ({
+    queryKey: queryKeys.documentChunks(documentId, filters),
+    queryFn: () =>
+      apiFetch<ChunkPage>(
+        withQuery(apiPath("/api/v1/documents/{doc_id}/chunks", { doc_id: documentId }), filters),
+      ),
+  }),
   duplicates: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.duplicates(filters),
     queryFn: () => apiFetch<DuplicatePage>(withQuery("/api/v1/duplicates", filters)),
@@ -81,6 +122,19 @@ export const apiQueries = {
     queryKey: queryKeys.users(filters),
     queryFn: () =>
       apiFetch<UserPage>(withQuery("/api/v1/users", filters), { schema: userPageSchema }),
+  }),
+  userKbAccess: (userId: string) => ({
+    queryKey: queryKeys.userKbAccess(userId),
+    queryFn: () =>
+      apiFetch<UserKbAccess>(apiPath("/api/v1/users/{user_id}/kb-access", { user_id: userId })),
+  }),
+  llmModels: () => ({
+    queryKey: queryKeys.llmModels,
+    queryFn: () => apiFetch<LlmModel[]>("/api/v1/llm-models"),
+  }),
+  llmAssignments: () => ({
+    queryKey: queryKeys.llmAssignments,
+    queryFn: () => apiFetch<LlmAssignment[]>("/api/v1/llm-assignments"),
   }),
   auditLogs: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.auditLogs(filters),

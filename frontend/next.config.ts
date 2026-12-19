@@ -7,6 +7,8 @@ const backendInternalUrl = (process.env.BACKEND_INTERNAL_URL ?? "http://127.0.0.
 );
 
 const nextConfig: NextConfig = {
+  // The floating dev indicator ("N") is Next.js tooling, not part of the product UI.
+  devIndicators: false,
   experimental: {
     // Rewrites proxy POST /api/* to FastAPI; the default 30s cap would cut off
     // real LLM answers before the backend timeout (180s) can complete.

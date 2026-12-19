@@ -16,7 +16,7 @@ function renderForm() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<LoginForm registrationEnabled={true} />, { wrapper });
+  return render(<LoginForm />, { wrapper });
 }
 
 describe("LoginForm", () => {

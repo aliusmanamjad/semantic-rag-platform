@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/layout/states
 import { Pagination } from "@/components/layout/pagination";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useKnowledgeBases } from "@/features/knowledge-bases/use-knowledge-bases";
 import type { User } from "@/lib/api/types";
 import { UserAccessDialog } from "./user-access-dialog";
 import { toUserPatch, type UserAccessFormValues } from "./schemas";
@@ -15,6 +16,7 @@ import { useUsers } from "./use-users";
 export function UserManager() {
   const [offset, setOffset] = useState(0);
   const controller = useUsers(offset);
+  const knowledgeBases = useKnowledgeBases();
   const [editing, setEditing] = useState<User | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -25,6 +27,7 @@ export function UserManager() {
     setSaved(false);
     try {
       await controller.update(editing.id, toUserPatch(values));
+      await controller.updateKbAccess(editing.id, values.kb_ids);
       setEditing(null);
       setSaved(true);
     } catch (cause: unknown) {
@@ -91,6 +94,7 @@ export function UserManager() {
             if (!open) setEditing(null);
           }}
           initial={editing}
+          knowledgeBases={knowledgeBases.items}
           onSave={save}
         />
       )}

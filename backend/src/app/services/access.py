@@ -5,11 +5,11 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.enums import STAFF_ROLES, KBAccessLevel
-from app.db.models.auth import ApiClient, PublicSession, User
+from app.db.models.auth import ApiClient, PublicSession, User, UserKbAccess
 from app.db.models.catalog import KnowledgeBase
 
 
@@ -21,6 +21,9 @@ class AccessContext:
     public_session: PublicSession | None = None
     api_client: ApiClient | None = None
     allowed_kb_ids: tuple[uuid.UUID, ...] | None = None
+    # Extra narrowing for a principal that already has a role-based scope
+    # (for example pinning the public chatbot to specific public KBs).
+    scope_kb_ids: tuple[uuid.UUID, ...] | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -44,9 +47,17 @@ def visible_kb_ids(session: Session, context: AccessContext) -> list[uuid.UUID]:
     elif context.user is None:
         return []
     elif not context.is_staff:
+        # Regular users read only the KBs an administrator granted them,
+        # plus intentionally public ones.
+        granted = select(UserKbAccess.kb_id).where(UserKbAccess.user_id == context.user.id)
         statement = statement.where(
-            KnowledgeBase.access_level.in_([KBAccessLevel.PUBLIC, KBAccessLevel.AUTHENTICATED])
+            or_(
+                KnowledgeBase.id.in_(granted),
+                KnowledgeBase.access_level == KBAccessLevel.PUBLIC,
+            )
         )
+    if context.scope_kb_ids is not None:
+        statement = statement.where(KnowledgeBase.id.in_(context.scope_kb_ids))
     return list(session.scalars(statement).all())
 
 

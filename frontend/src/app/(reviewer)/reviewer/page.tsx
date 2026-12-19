@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { AdminDashboard } from "@/features/admin/admin-dashboard";
+import { AttentionQueues } from "@/features/documents/attention-queues";
 
 export const metadata: Metadata = { title: "Review — Semantic RAG Platform" };
 
@@ -31,6 +32,9 @@ export default function ReviewerOverviewPage() {
         }
       />
       <AdminDashboard basePath="/reviewer" />
+      <div className="mt-6">
+        <AttentionQueues basePath="/reviewer" />
+      </div>
     </>
   );
 }

@@ -25,7 +25,7 @@ export function useDocumentDetail(documentId: string) {
     ...apiQueries.document(documentId),
     refetchInterval: (current) => {
       const status = current.state.data?.document.status;
-      return status === undefined || shouldPollDocument(status) ? 5_000 : false;
+      return status === undefined || shouldPollDocument(status) ? 2_000 : false;
     },
   });
   const reprocess = useMutation({ mutationFn: reprocessDocument, onSuccess: invalidate });

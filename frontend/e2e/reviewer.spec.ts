@@ -8,7 +8,7 @@ async function signInReviewer(page: Page): Promise<void> {
   await page.getByLabel("Email").fill("reviewer@example.invalid");
   await page.getByLabel("Password").fill("fixture-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/reviewer");
   await expect(page.getByText("Signed in as reviewer@example.invalid")).toBeVisible();
 }
 

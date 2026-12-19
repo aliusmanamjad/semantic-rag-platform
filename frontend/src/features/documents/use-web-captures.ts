@@ -6,10 +6,22 @@ import { ingestWebCaptures } from "@/lib/api/mutations";
 import { apiQueries } from "@/lib/api/queries";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { WebIngestResult } from "@/lib/api/types";
+import { isTerminalDocumentStatus } from "./status";
 
 export function useWebCaptures() {
   const queryClient = useQueryClient();
-  const query = useQuery(apiQueries.webCaptures());
+  const query = useQuery({
+    ...apiQueries.webCaptures(),
+    // Captured files shown with their live document status: keep refreshing
+    // while any linked document is still moving through the pipeline.
+    refetchInterval: (current) => {
+      const items = current.state.data?.documents ?? [];
+      const processing = items.some(
+        (item) => item.document_status != null && !isTerminalDocumentStatus(item.document_status),
+      );
+      return processing ? 2_000 : false;
+    },
+  });
   const ingest = useMutation({
     mutationFn: ingestWebCaptures,
     onSuccess: () => {

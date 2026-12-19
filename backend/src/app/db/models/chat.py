@@ -42,6 +42,8 @@ class Message(UUIDPrimaryKeyMixin, Base):
     status: Mapped[MessageStatus] = mapped_column(
         db_enum(MessageStatus), nullable=False, default=MessageStatus.COMPLETE, index=True
     )
+    latency_ms: Mapped[int | None] = mapped_column(nullable=True)
+    first_token_ms: Mapped[int | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default="now()", nullable=False
     )

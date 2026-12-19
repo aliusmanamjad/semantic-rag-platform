@@ -1,11 +1,11 @@
 "use client";
 
+import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/hooks/use-session";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { registrationEnabled } from "@/lib/config";
 import { LogoutButton } from "./logout-button";
 
 export function SessionStatus() {
@@ -28,14 +28,16 @@ export function SessionStatus() {
   if (user === undefined) {
     return (
       <div className="flex items-center gap-2">
-        <Button asChild size="sm">
-          <Link href={loginHref}>Sign in</Link>
+        <Button
+          asChild
+          size="sm"
+          className="gap-1.5 rounded-full bg-linear-to-r from-brand to-brand-accent px-4 text-brand-foreground shadow-md shadow-brand/25 transition hover:brightness-110 hover:shadow-lg"
+        >
+          <Link href={loginHref}>
+            <LogIn className="size-4" aria-hidden="true" />
+            Login
+          </Link>
         </Button>
-        {registrationEnabled && (
-          <Button asChild size="sm" variant="outline">
-            <Link href="/register">Create account</Link>
-          </Button>
-        )}
       </div>
     );
   }

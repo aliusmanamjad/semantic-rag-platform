@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { LoadingState } from "@/components/layout/states";
 import { useSession } from "@/hooks/use-session";
 import type { User } from "@/lib/api/types";
+import { landingFor } from "./redirect";
 
 type Role = User["role"];
 
@@ -29,7 +30,7 @@ export function RoleGuard({ allow, children }: Props) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
-    router.replace("/dashboard");
+    router.replace(landingFor(user.role));
   }, [allowed, isPending, pathname, router, user]);
 
   if (isPending) return <LoadingState label="Checking access…" />;

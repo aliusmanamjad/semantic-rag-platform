@@ -23,7 +23,7 @@ import { useDuplicates, type DuplicateFilters } from "./use-duplicates";
 const PAGE_SIZE = 20;
 const statuses = ["PENDING", "APPROVED", "REJECTED"] as const;
 
-export function DuplicateManager() {
+export function DuplicateManager({ basePath = "/admin" }: { basePath?: string }) {
   const [filters, setFilters] = useState<DuplicateFilters>({ limit: PAGE_SIZE, offset: 0 });
   const [deciding, setDeciding] = useState<DuplicateCandidate | null>(null);
   const [history, setHistory] = useState<DuplicateCandidate | null>(null);
@@ -108,7 +108,12 @@ export function DuplicateManager() {
         />
       ) : (
         <Card>
-          <DuplicateTable items={controller.items} onDecide={setDeciding} onHistory={setHistory} />
+          <DuplicateTable
+            items={controller.items}
+            basePath={basePath}
+            onDecide={setDeciding}
+            onHistory={setHistory}
+          />
         </Card>
       )}
       <div className="flex items-center justify-between text-sm text-muted-foreground">
