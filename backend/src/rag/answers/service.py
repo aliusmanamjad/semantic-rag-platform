@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Iterator, Sequence
 from string import Template
 
-from rag.answers.citation_filter import CitationFilter
+from rag.answers.citation_filter import CitationFilter, normalize_citations
 from rag.answers.grounding import verify_answer
 from rag.domain.answer import (
     AnswerConfig,
@@ -180,15 +180,19 @@ def _validated_answer(
         cited.add(chunk_id)
         return match.group(0)
 
-    cleaned = _CITATION.sub(replace, raw).strip()
+    cleaned = _CITATION.sub(replace, normalize_citations(raw)).strip()
     report = verify_answer(cleaned, evidence, support_threshold=support_threshold)
-    kept = report.supported
     meta = {
         **meta,
         "sentences": len(report.checks),
-        "unsupported_sentences": len(report.unsupported),
+        "uncited_sentences": len(report.uncited),
+        "weakly_supported_sentences": len(report.weakly_supported),
     }
-    if strict and report.unsupported:
+    if strict and report.uncited:
+        # Hard guardrail: a sentence without any valid citation is removed.
+        # Cited but paraphrased sentences are kept and downgrade the evidence
+        # level instead of discarding a possibly correct answer.
+        kept = tuple(check.sentence for check in report.checks if check.cited)
         if not kept:
             return (
                 RagAnswer(
@@ -200,7 +204,13 @@ def _validated_answer(
                 invalid,
             )
         cleaned = " ".join(kept)
-    grounded = bool(cited) and not invalid and report.fully_grounded
+    grounded = (
+        bool(cited)
+        and not invalid
+        and not report.uncited
+        and not report.weakly_supported
+        and not report.needs_citation
+    )
     return (
         RagAnswer(
             answer=cleaned,

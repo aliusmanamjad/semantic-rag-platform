@@ -65,3 +65,29 @@ def test_low_overlap_with_cited_text_is_flagged_even_with_citation() -> None:
 
     assert report.checks[0].cited == (_CHUNK,)
     assert report.checks[0].supported is False
+
+
+def test_fullwidth_brackets_are_normalized() -> None:
+    report = verify_answer(
+        f"The retention policy is immutable \u3010{_CHUNK}\u3011.",
+        _EVIDENCE,
+        support_threshold=0.3,
+    )
+
+    assert report.checks[0].cited == (_CHUNK,)
+    assert report.fully_grounded is True
+
+
+def test_list_items_inherit_a_trailing_citation() -> None:
+    answer = (
+        "Coverage:\n"
+        "- retention is immutable\n"
+        "- original documents are never overwritten\n"
+        f"[{_CHUNK}]"
+    )
+    report = verify_answer(answer, _EVIDENCE, support_threshold=0.3)
+
+    assert report.uncited == ()
+    assert all(check.cited == (_CHUNK,) for check in report.checks)
+    assert report.checks[0].inherited is True
+    assert report.needs_citation is True

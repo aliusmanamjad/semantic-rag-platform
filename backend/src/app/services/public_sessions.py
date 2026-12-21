@@ -34,6 +34,18 @@ class PublicSessionService:
         self._session.commit()
         return token, PublicSessionRead(expires_at=record.expires_at)
 
+    def resume(self, token: str | None) -> PublicSessionRead | None:
+        """Return the live session behind an existing cookie, if any."""
+        if not token:
+            return None
+        record = self._session.scalar(
+            select(PublicSession).where(
+                PublicSession.token_hash == hash_token(token),
+                PublicSession.expires_at > datetime.now(UTC),
+            )
+        )
+        return None if record is None else PublicSessionRead(expires_at=record.expires_at)
+
     @staticmethod
     def authenticate(factory: sessionmaker[Session], token: str | None) -> PublicSession:
         """Resolve a live session or raise a generic authentication error."""

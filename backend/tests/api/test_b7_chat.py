@@ -222,6 +222,10 @@ def test_public_chat_is_disabled_until_enabled(
     assert response.status_code == 201, response.text
     assert "expires_at" in response.json()
     assert "pubsid" in response.cookies
+    # A browser with a live cookie gets its existing session back, not a new one.
+    again = api[1].post("/api/v1/public/sessions")
+    assert again.status_code == 201
+    assert again.json()["expires_at"] == response.json()["expires_at"]
 
 
 def test_public_chat_uses_public_kb_only(

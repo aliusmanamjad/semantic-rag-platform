@@ -96,7 +96,18 @@ def test_strict_mode_drops_uncited_sentences() -> None:
     assert "uncited claim" not in answer.answer
     assert "immutable" in answer.answer
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
-    assert answer.retrieval_meta["unsupported_sentences"] == 1
+    assert answer.retrieval_meta["uncited_sentences"] == 1
+
+
+def test_strict_mode_keeps_cited_but_paraphrased_sentences() -> None:
+    provider = FakeLlmProvider([f"Municipal planning duties are broad [{_CHUNK_ID}]."])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert "Municipal planning duties" in answer.answer
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.retrieval_meta["weakly_supported_sentences"] == 1
 
 
 def test_strict_mode_replaces_a_fully_ungrounded_answer() -> None:
@@ -107,6 +118,7 @@ def test_strict_mode_replaces_a_fully_ungrounded_answer() -> None:
 
     assert answer.answer == load_prompt("no-answer-v1.txt").strip()
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.retrieval_meta["uncited_sentences"] == 1
 
 
 def test_tokens_stream_incrementally_without_invented_citations() -> None:

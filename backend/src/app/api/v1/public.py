@@ -45,6 +45,11 @@ def create_public_session(
     service: ServiceDep,
     limiter: Annotated[RateLimiter, Depends(public_rate_limiter_dependency)],
 ) -> PublicSessionRead:
+    # Reuse the browser's live session instead of minting a new one on every
+    # page load: that would burn the rate limit and drop in-memory history.
+    resumed = service.resume(request.cookies.get("pubsid"))
+    if resumed is not None:
+        return resumed
     ip = client_ip(dict(request.headers), request.client.host if request.client else None)
     limiter.check(ip)
     token, session = service.create(hash_token(ip))

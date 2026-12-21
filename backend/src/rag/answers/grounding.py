@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass
 from uuid import UUID
 
+from rag.answers.citation_filter import normalize_citations
+
 __all__ = [
     "GroundingReport",
     "SentenceCheck",
@@ -94,6 +96,8 @@ class SentenceCheck:
     cited: tuple[UUID, ...]
     overlap: float
     supported: bool
+    # True when the citation was inherited from a following sentence (lists).
+    inherited: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +113,21 @@ class GroundingReport:
     @property
     def unsupported(self) -> tuple[str, ...]:
         return tuple(check.sentence for check in self.checks if not check.supported)
+
+    @property
+    def uncited(self) -> tuple[str, ...]:
+        """Sentences with no citation at all (own or inherited): the hard violation."""
+        return tuple(check.sentence for check in self.checks if not check.cited)
+
+    @property
+    def needs_citation(self) -> bool:
+        """True when a sentence leans on a citation inherited from a later one."""
+        return any(check.inherited for check in self.checks)
+
+    @property
+    def weakly_supported(self) -> tuple[str, ...]:
+        """Cited sentences whose wording barely overlaps the cited text."""
+        return tuple(check.sentence for check in self.checks if check.cited and not check.supported)
 
     @property
     def fully_grounded(self) -> bool:
@@ -141,13 +160,31 @@ def verify_answer(
     when it cites at least one known chunk and the share of its content tokens
     found in the cited text reaches `support_threshold`.
     """
+    sentences = split_sentences(normalize_citations(answer))
+    cited_by_sentence: list[tuple[UUID, ...]] = [
+        _cited_ids(sentence, evidence) for sentence in sentences
+    ]
+    # A citation at the end of a list covers the items above it, so a sentence
+    # without one inherits the next citation further down.
+    inherited = [False] * len(sentences)
+    upcoming: tuple[UUID, ...] = ()
+    for index in range(len(sentences) - 1, -1, -1):
+        if cited_by_sentence[index]:
+            upcoming = cited_by_sentence[index]
+        elif upcoming:
+            cited_by_sentence[index] = upcoming
+            inherited[index] = True
     checks: list[SentenceCheck] = []
-    for sentence in split_sentences(answer):
-        cited = _cited_ids(sentence, evidence)
+    for sentence, cited, was_inherited in zip(sentences, cited_by_sentence, inherited, strict=True):
         overlap = _overlap(sentence, cited, evidence)
-        supported = bool(cited) and overlap >= support_threshold
         checks.append(
-            SentenceCheck(sentence=sentence, cited=cited, overlap=overlap, supported=supported)
+            SentenceCheck(
+                sentence=sentence,
+                cited=cited,
+                overlap=overlap,
+                supported=bool(cited) and overlap >= support_threshold,
+                inherited=was_inherited,
+            )
         )
     return GroundingReport(checks=tuple(checks))
 
