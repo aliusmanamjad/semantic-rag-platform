@@ -88,7 +88,7 @@ def test_rag_chat_streams_grounded_answer_and_persists_messages(
     app, client = api
     sign_in(admin_user.email)
     chunk_id = _seed_indexed_doc(app, test_settings, "ChatKB", KBAccessLevel.AUTHENTICATED)
-    app.state.llm_provider = FakeLlmProvider([f"Grounded answer [{chunk_id}]."])
+    app.state.llm_provider = FakeLlmProvider([f"The retention policy is immutable [{chunk_id}]."])
 
     response = client.post("/api/v1/rag/chat", json={"question": "immutably"})
 
@@ -169,7 +169,7 @@ def test_disconnect_persists_incomplete_assistant_message(
     app, client = api
     sign_in(admin_user.email)
     chunk_id = _seed_indexed_doc(app, test_settings, "DisconnectKB", KBAccessLevel.AUTHENTICATED)
-    app.state.llm_provider = FakeLlmProvider([f"Grounded answer [{chunk_id}]."])
+    app.state.llm_provider = FakeLlmProvider([f"The retention policy is immutable [{chunk_id}]."])
     service = ChatService(
         app.state.settings,
         app.state.session_factory,
@@ -305,7 +305,7 @@ def test_regular_user_cannot_manage_api_clients(
 def test_b7_contract_paths_are_registered(api: tuple[FastAPI, TestClient]) -> None:
     paths = set(api[0].openapi()["paths"])
 
-    assert len(paths) == 44
+    assert len(paths) == 45
     assert {
         "/api/v1/conversations",
         "/api/v1/conversations/{conversation_id}",
@@ -328,4 +328,5 @@ def test_b7_contract_paths_are_registered(api: tuple[FastAPI, TestClient]) -> No
         "/api/v1/llm-models/{model_id}",
         "/api/v1/llm-assignments",
         "/api/v1/llm-assignments/{assignment_id}",
+        "/api/v1/public/faqs",
     }.issubset(paths)

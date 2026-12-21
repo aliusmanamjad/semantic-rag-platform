@@ -56,9 +56,7 @@ def test_kb_visibility_is_filtered_in_sql(
             ]
         )
         session.commit()
-        shared_id = session.scalar(
-            select(KnowledgeBase.id).where(KnowledgeBase.name == "Shared")
-        )
+        shared_id = session.scalar(select(KnowledgeBase.id).where(KnowledgeBase.name == "Shared"))
 
     assert client.get("/api/v1/knowledge-bases").status_code == 401
     sign_in(regular_user.email)

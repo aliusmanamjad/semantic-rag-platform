@@ -705,6 +705,17 @@ paths:
             text/event-stream:
               schema: { $ref: "#/components/schemas/RagStreamEvent" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/public/faqs:
+    get:
+      tags: [public]
+      operationId: listPublicFaqs
+      summary: Repeated questions with their latest answer
+      responses:
+        "200":
+          description: FAQs
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Faq" } }
 
   /api/v1/api-clients:
     get:
@@ -1278,6 +1289,16 @@ components:
         llm_model_id: { type: string, format: uuid }
         role: { type: string, enum: [admin, reviewer, user, public, api] }
         kb_id: { type: [string, "null"], format: uuid }
+    Faq:
+      type: object
+      required: [id, question, answer, hit_count, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { type: object, additionalProperties: true } }
+        hit_count: { type: integer, minimum: 1 }
+        updated_at: { type: string, format: date-time }
     UserPage:
       type: object
       required: [items, total, limit, offset]

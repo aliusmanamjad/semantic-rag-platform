@@ -9,7 +9,7 @@ from app.db.models.catalog import (
     PageExtraction,
     ProcessingJob,
 )
-from app.db.models.chat import Conversation, Message
+from app.db.models.chat import Conversation, Faq, Message
 from app.db.models.config import ConfigOverride
 from app.db.models.llm import LlmAssignment, LlmModel
 from app.db.models.rag import Chunk, ChunkEmbedding, DuplicateCandidate, DuplicateDecision
@@ -26,6 +26,7 @@ __all__ = [
     "DocumentVersion",
     "DuplicateCandidate",
     "DuplicateDecision",
+    "Faq",
     "KnowledgeBase",
     "LlmAssignment",
     "LlmModel",

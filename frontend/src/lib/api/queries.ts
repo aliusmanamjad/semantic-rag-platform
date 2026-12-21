@@ -26,6 +26,7 @@ import type {
   DocumentPage,
   DocumentVersion,
   DuplicatePage,
+  Faq,
   FailedJobPage,
   KnowledgeBase,
   LlmAssignment,
@@ -135,6 +136,10 @@ export const apiQueries = {
   llmAssignments: () => ({
     queryKey: queryKeys.llmAssignments,
     queryFn: () => apiFetch<LlmAssignment[]>("/api/v1/llm-assignments"),
+  }),
+  faqs: () => ({
+    queryKey: queryKeys.faqs,
+    queryFn: () => apiFetch<Faq[]>("/api/v1/public/faqs"),
   }),
   auditLogs: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.auditLogs(filters),

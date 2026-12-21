@@ -11,6 +11,7 @@ export type LlmModelWrite = ApiSchemas["LlmModelWrite"];
 export type LlmModelPatch = ApiSchemas["LlmModelPatch"];
 export type LlmAssignment = ApiSchemas["LlmAssignment"];
 export type LlmAssignmentWrite = ApiSchemas["LlmAssignmentWrite"];
+export type Faq = ApiSchemas["Faq"];
 export type KnowledgeBase = ApiSchemas["KnowledgeBase"];
 export type KnowledgeBaseWrite = ApiSchemas["KnowledgeBaseWrite"];
 export type Document = ApiSchemas["Document"];

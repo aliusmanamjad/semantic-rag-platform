@@ -1,6 +1,14 @@
 # SKILLS — Implementation playbook
 Terse by design. Each skill: **Purpose · Tech · Conventions · Pitfalls · Tests · Output**.
 
+## The Four Principles
+Apply to every feature, new and already done. Derived from Karpathy's observations about LLM coding mistakes:
+
+1. **Think Before Coding** — surface assumptions, ask when unclear.
+2. **Simplicity First** — avoid overengineering; write minimal necessary code.
+3. **Surgical Changes** — modify only what the request requires.
+4. **Goal-Driven Execution** — define success criteria and verify.
+
 ### 1. Frontend development
 - **Purpose:** typed, accessible UI that only calls `/api/v1`.
 - **Tech:** Next.js App Router, TS strict, TanStack Query, RHF+Zod, openapi-typescript.

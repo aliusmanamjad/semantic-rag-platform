@@ -10,17 +10,27 @@ from fastapi.responses import StreamingResponse
 from app.api.deps import (
     ChatServiceDep,
     PublicContextDep,
+    faq_service_dependency,
     public_rate_limiter_dependency,
     public_session_service_dependency,
 )
 from app.core.rate_limit import RateLimiter, client_ip
 from app.core.security import hash_token
 from app.schemas.chat import PublicSessionRead, RagQueryRequest
+from app.schemas.faq import FaqRead
+from app.services.faq_cache import FaqService
 from app.services.public_sessions import PublicSessionService
 
 router = APIRouter(prefix="/public", tags=["public"])
 
 ServiceDep = Annotated[PublicSessionService, Depends(public_session_service_dependency)]
+FaqDep = Annotated[FaqService, Depends(faq_service_dependency)]
+
+
+@router.get("/faqs", response_model=list[FaqRead], summary="Frequently asked questions")
+def list_faqs(service: FaqDep) -> list[FaqRead]:
+    """Repeated questions with their latest answer, for the public FAQ page."""
+    return service.listed()
 
 
 @router.post(

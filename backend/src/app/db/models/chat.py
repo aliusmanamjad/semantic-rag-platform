@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,3 +47,15 @@ class Message(UUIDPrimaryKeyMixin, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default="now()", nullable=False
     )
+
+
+class Faq(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A repeated question with its latest grounded answer; kept in the library."""
+
+    __tablename__ = "faqs"
+
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized: Mapped[str] = mapped_column(String(500), nullable=False, unique=True)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    sources: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
+    hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)

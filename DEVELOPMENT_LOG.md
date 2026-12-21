@@ -667,3 +667,22 @@
 **Files:** backend `db/models/llm.py`, `migrations/versions/e3f4a5b6c7d8_llm_assignment_triple_unique.py`, `services/llm_registry.py`, `tests/api/test_llm_registry.py`; frontend `components/ui/dialog.tsx`, `features/llm/llm-model-manager.tsx`.
 
 **Verification:** backend ruff/format/mypy clean; `test_llm_registry.py` passes on disposable `rag_test` including the multi-model-per-KB case and newest-wins resolution; frontend tsc/eslint/prettier clean and 40 files / 114 Vitest tests pass. Live check: re-assigning the existing (Local Qwen 9B, public, Inbox) triple returned the same assignment id instead of a duplicate.
+
+## 2026-12-21 - Retrieval quality, grounding guardrails, semantic cache and FAQs
+
+Branch `feat/retrieval-guardrails-cache` (from `main`).
+
+**Completed:**
+- **SKILLS.md:** added "The Four Principles" (think before coding, simplicity first, surgical changes, goal-driven execution) for new and existing features.
+- **Grounding guardrails:** sentence-level verifier (`rag/answers/grounding.py`) checks every sentence of an answer for a citation that resolves to a retrieved chunk and for lexical support from the cited text; strict mode drops uncited or unsupported sentences and replaces a fully ungrounded answer with the uncertainty response. Configured by `RAG_STRICT_CITATIONS` and `RAG_CITATION_SUPPORT_THRESHOLD`; unsupported counts are recorded in `retrieval_meta`.
+- **Hybrid retrieval:** a generated `tsvector` column + GIN index on chunks gives a keyword channel (`PgVectorStore.search_keyword`) with the same SQL access filters as the dense query; dense and keyword rankings are merged with reciprocal rank fusion (`fuse_candidates`) and then optionally reranked by a lazy-loaded cross-encoder (`CrossEncoderReranker`, `RERANK_ENABLED`/`RERANK_MODEL`/`RERANK_TOP_N`). Honest limitation: the keyword channel is PostgreSQL full-text ranking (`ts_rank_cd`), not a true BM25 index - the pgvector image ships no BM25 extension.
+- **Pre-retrieval RBAC filter:** already the contract for the dense path (`Document.kb_id.in_(allowed)`); the keyword path applies the identical filter and both were verified against the live corpus (5 hits for the allowed KB, 0 for a random one).
+- **Dense embeddings rebuild:** `python -m app.cli reembed [--confirm]` deletes stored chunk embeddings for indexed versions and rebuilds them with the configured model (dry run by default). Not executed: the corpus is already embedded with the current model.
+- **Semantic cache:** Redis-backed answer cache keyed semantically but scoped to the exact retrieved chunk set, so a cached answer can never cross a role or knowledge-base boundary; only GROUNDED answers are stored, TTL and entry cap are configurable (`SEMANTIC_CACHE_*`).
+- **FAQ repository:** every answered question is counted per normalized wording (`faqs` table); questions asked `FAQ_MIN_HITS` (3) or more times are listed at `/public/faqs` in a standard expandable FAQ format, with the latest answer and sources.
+
+**Files:** `SKILLS.md`; backend `rag/{answers/{grounding,service},domain/answer,retrieval/service,services/{retrieval,__init__},ports/{reranker,vector_store,__init__}}.py`, `app/{core/config,cli,api/{deps,v1/{documents,public,router}},db/models/{__init__,chat},schemas/{documents,faq},services/{chat,retrieval,vector_store,reranker_provider,faq_cache}}.py`, migrations `f4a5b6c7d8e9` and `g5b6c7d8e9f0`, `tests/unit/{test_grounding,test_hybrid_fusion,test_b7_answer}.py`, `tests/api/test_faq_cache.py`; `docs/api/openapi.yaml`; `.env.example`; frontend `features/{faq/faq-list,public-portal/{content,public-header}}.tsx`, `app/(public)/public/faqs/page.tsx`, `lib/api/{queries,query-keys,types,generated}.ts`.
+
+**Verification:** backend ruff/format/mypy clean (53 source files); API + unit suite passes on disposable `rag_test` (187 tests), including grounding, fusion, FAQ and cache coverage. Frontend tsc/eslint/prettier clean, 40 files / 114 Vitest tests. Live: keyword search on the Inbox KB returns candidates while a random KB returns none; the cross-encoder loads and ranks a relevant chunk above an unrelated one.
+
+**Known issues:** "zero hallucinations / zero data leak" is a guardrail target, not a proof - the verifier is lexical, not entailment-based, and public chat still needs a public KB to answer from. Reranking is enabled in the local `.env`. The re-embedding rebuild was not run.

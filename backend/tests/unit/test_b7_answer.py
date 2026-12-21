@@ -58,7 +58,7 @@ def test_no_evidence_never_calls_llm() -> None:
 
 
 def test_valid_citation_is_grounded_and_evidence_is_untrusted() -> None:
-    provider = FakeLlmProvider([f"Retained. [{_CHUNK_ID}]"])
+    provider = FakeLlmProvider([f"The retained evidence is immutable [{_CHUNK_ID}]."])
     service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
 
     answer = service.answer("What is retained?", (_chunk(),), ())
@@ -73,7 +73,9 @@ def test_valid_citation_is_grounded_and_evidence_is_untrusted() -> None:
 
 def test_invalid_citation_is_removed_and_answer_is_uncertain() -> None:
     unknown = uuid.uuid4()
-    provider = FakeLlmProvider([f"Known [{_CHUNK_ID}] and invented [{unknown}]."])
+    provider = FakeLlmProvider(
+        [f"The retained evidence is immutable [{_CHUNK_ID}] and invented [{unknown}]."]
+    )
     service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
 
     answer = service.answer("q?", (_chunk(),), ())
@@ -81,6 +83,30 @@ def test_invalid_citation_is_removed_and_answer_is_uncertain() -> None:
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
     assert str(unknown) not in answer.answer
     assert str(_CHUNK_ID) in answer.answer
+
+
+def test_strict_mode_drops_uncited_sentences() -> None:
+    provider = FakeLlmProvider(
+        [f"The retained evidence is immutable [{_CHUNK_ID}]. An uncited claim follows."]
+    )
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert "uncited claim" not in answer.answer
+    assert "immutable" in answer.answer
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.retrieval_meta["unsupported_sentences"] == 1
+
+
+def test_strict_mode_replaces_a_fully_ungrounded_answer() -> None:
+    provider = FakeLlmProvider(["Completely unrelated statement."])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert answer.answer == load_prompt("no-answer-v1.txt").strip()
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
 
 
 def test_tokens_stream_incrementally_without_invented_citations() -> None:

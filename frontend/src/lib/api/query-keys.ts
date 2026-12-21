@@ -30,6 +30,7 @@ export const queryKeys = {
   userKbAccess: (userId: string) => ["users", userId, "kb-access"] as const,
   llmModels: ["llm-models"] as const,
   llmAssignments: ["llm-assignments"] as const,
+  faqs: ["faqs"] as const,
   auditLogsRoot: ["audit-logs"] as const,
   auditLogs: (filters: QueryFilters = {}) => ["audit-logs", filters] as const,
   conversationsRoot: ["conversations"] as const,

@@ -9,6 +9,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
@@ -24,10 +25,19 @@ from app.schemas.chat import (
 from app.services.access import AccessContext
 from app.services.chat_mappers import answer_read
 from app.services.conversations import ConversationService
+from app.services.faq_cache import CachedAnswer, FaqService, SemanticCache
 from app.services.llm_registry import LlmResolver
 from app.services.public_chat import PublicChatStore
 from app.services.retrieval import RetrievalService
-from rag.domain.answer import ChatRole, ChatTurn, RagAnswer, RagEvent, RagEventType
+from rag.domain.answer import (
+    AnswerSource,
+    ChatRole,
+    ChatTurn,
+    EvidenceLevel,
+    RagAnswer,
+    RagEvent,
+    RagEventType,
+)
 from rag.domain.errors import DomainError, ValidationError
 from rag.domain.retrieval import RetrievedChunk
 from rag.services import create_answer_service, rewrite_followup, stream_answer
@@ -59,6 +69,7 @@ class ChatService:
         answers: RagAnswerService,
         public_history: PublicChatStore,
         resolver: LlmResolver | None = None,
+        cache: SemanticCache | None = None,
     ) -> None:
         self._settings = settings
         self._factory = factory
@@ -66,6 +77,7 @@ class ChatService:
         self._answers = answers
         self._public_history = public_history
         self._resolver = resolver
+        self._cache = cache
 
     def prepare(self, payload: RagQueryRequest, context: AccessContext) -> PreparedChat:
         """Persist the user turn, resolve history and retrieve grounded evidence."""
@@ -91,13 +103,7 @@ class ChatService:
         started = time.perf_counter()
         first_token_ms: int | None = None
         try:
-            events = stream_answer(
-                service=self._answer_service(context, prepared.chunks),
-                question=prepared.retrieval_question,
-                chunks=prepared.chunks,
-                history=prepared.history,
-                retrieval_meta=prepared.retrieval_meta,
-            )
+            events = self._events(prepared, context)
             for event in events:
                 handled = self._handle(event, sources)
                 if event.type is RagEventType.TOKEN:
@@ -133,6 +139,56 @@ class ChatService:
                 latency_ms=latency_ms,
                 first_token_ms=first_token_ms,
             )
+            self._after_answer(prepared, final, sources)
+
+    def _events(self, prepared: PreparedChat, context: AccessContext) -> Iterator[RagEvent]:
+        """Serve a semantically cached answer or stream a freshly generated one."""
+        cached = self._cached(prepared)
+        if cached is not None:
+            answer = RagAnswer(
+                answer=cached.answer,
+                sources=_answer_sources(cached.sources),
+                evidence_level=EvidenceLevel.GROUNDED,
+                retrieval_meta={**prepared.retrieval_meta, "cache": "semantic"},
+            )
+            yield RagEvent(type=RagEventType.SOURCES, sources=answer.sources)
+            yield RagEvent(type=RagEventType.TOKEN, delta=cached.answer)
+            yield RagEvent(type=RagEventType.DONE, answer=answer)
+            return
+        yield from stream_answer(
+            service=self._answer_service(context, prepared.chunks),
+            question=prepared.retrieval_question,
+            chunks=prepared.chunks,
+            history=prepared.history,
+            retrieval_meta=prepared.retrieval_meta,
+        )
+
+    def _cached(self, prepared: PreparedChat) -> CachedAnswer | None:
+        if self._cache is None:
+            return None
+        try:
+            return self._cache.lookup(prepared.question, prepared.chunks)
+        except RedisError:
+            logger.warning("Semantic cache lookup failed")
+            return None
+
+    def _after_answer(
+        self,
+        prepared: PreparedChat,
+        final: RagAnswer | None,
+        sources: list[SourceRead],
+    ) -> None:
+        """Cache grounded answers and count the question for the FAQ page."""
+        if final is None or final.evidence_level is EvidenceLevel.NO_EVIDENCE:
+            return
+        serialized = [item.model_dump() for item in sources]
+        if self._cache is not None and final.evidence_level is EvidenceLevel.GROUNDED:
+            try:
+                self._cache.store(prepared.question, prepared.chunks, final.answer, serialized)
+            except RedisError:
+                logger.warning("Semantic cache store failed")
+        with self._factory() as session:
+            FaqService(session, self._settings).record(prepared.question, final.answer, serialized)
 
     def _answer_service(
         self, context: AccessContext, chunks: Sequence[RetrievedChunk]
@@ -242,6 +298,24 @@ class ChatService:
 
     def _frame(self, model: BaseModel) -> str:
         return f"data: {model.model_dump_json()}\n\n"
+
+
+def _answer_sources(items: list[dict[str, object]]) -> tuple[AnswerSource, ...]:
+    """Rebuild typed sources from the cached JSON payload; skip malformed rows."""
+    parsed: list[AnswerSource] = []
+    for item in items:
+        try:
+            parsed.append(
+                AnswerSource(
+                    document_name=str(item.get("document_name", "")),
+                    page=int(item.get("page", 1)),
+                    chunk_id=uuid.UUID(str(item.get("chunk_id"))),
+                    score=float(item.get("score", 0.0)),
+                )
+            )
+        except (TypeError, ValueError):
+            continue
+    return tuple(parsed)
 
 
 __all__ = ["ChatService", "PreparedChat"]

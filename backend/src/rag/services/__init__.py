@@ -19,7 +19,7 @@ from rag.services.processing import (
     ocr_version,
     selected_ocr_pages,
 )
-from rag.services.retrieval import rank_retrieval_candidates
+from rag.services.retrieval import fuse_retrieval_channels, rank_retrieval_candidates
 
 __all__ = [
     "ExtractionArtifact",
@@ -30,6 +30,7 @@ __all__ = [
     "detect_duplicates",
     "embed_document_chunks",
     "extract_version",
+    "fuse_retrieval_channels",
     "iter_embedded_batches",
     "merge_ocr",
     "normalize_version",

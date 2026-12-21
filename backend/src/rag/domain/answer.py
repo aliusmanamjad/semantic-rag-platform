@@ -67,6 +67,8 @@ class AnswerConfig:
     context_max_chars: int
     history_turns: int
     rewrite_enabled: bool
+    strict_citations: bool = True
+    citation_support_threshold: float = 0.3
 
 
 __all__ = [

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from rag.domain.retrieval import RetrievalCandidate, RetrievalConfig, RetrievedChunk
 from rag.retrieval import rank_candidates as _rank_candidates
+from rag.retrieval.service import fuse_candidates as _fuse_candidates
 
 
 def rank_retrieval_candidates(
@@ -15,4 +16,14 @@ def rank_retrieval_candidates(
     return _rank_candidates(candidates=candidates, config=config)
 
 
-__all__ = ["rank_retrieval_candidates"]
+def fuse_retrieval_channels(
+    *,
+    dense: Sequence[RetrievedChunk],
+    keyword: Sequence[RetrievalCandidate],
+    limit: int,
+) -> tuple[RetrievedChunk, ...]:
+    """Merge the dense and keyword rankings with reciprocal rank fusion."""
+    return _fuse_candidates(dense=dense, keyword=keyword, limit=limit)
+
+
+__all__ = ["fuse_retrieval_channels", "rank_retrieval_candidates"]

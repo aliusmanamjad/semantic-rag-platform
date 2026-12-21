@@ -211,9 +211,7 @@ def resolve_model(session: Session, role: str, kb_ids: set[uuid.UUID]) -> LlmMod
     ).all()
     newest_first = sorted(rows, key=lambda row: (row.updated_at, str(row.id)), reverse=True)
     exact = [row for row in newest_first if row.kb_id is not None]
-    chosen = exact[0] if exact else next(
-        (row for row in newest_first if row.kb_id is None), None
-    )
+    chosen = exact[0] if exact else next((row for row in newest_first if row.kb_id is None), None)
     return session.get(LlmModel, chosen.llm_model_id) if chosen is not None else None
 
 

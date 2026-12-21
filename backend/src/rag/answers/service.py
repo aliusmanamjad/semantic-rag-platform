@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from string import Template
 
 from rag.answers.citation_filter import CitationFilter
+from rag.answers.grounding import verify_answer
 from rag.domain.answer import (
     AnswerConfig,
     AnswerSource,
@@ -94,7 +95,16 @@ class AnswerService:
         for safe in citation_filter.flush():
             yield RagEvent(type=RagEventType.TOKEN, delta=safe)
         raw = "".join(raw_parts)
-        answer, invalid = _validated_answer(raw, sources, meta)
+        evidence = {chunk.chunk_id: chunk.text for chunk in chunks}
+        answer, invalid = _validated_answer(
+            raw,
+            sources,
+            meta,
+            evidence,
+            strict=self._config.strict_citations,
+            support_threshold=self._config.citation_support_threshold,
+            no_answer=self._config.no_answer_prompt.strip(),
+        )
         yield RagEvent(type=RagEventType.DONE, answer=answer)
         _ = invalid
 
@@ -144,7 +154,14 @@ def _sources(chunks: Sequence[RetrievedChunk]) -> tuple[AnswerSource, ...]:
 
 
 def _validated_answer(
-    raw: str, sources: tuple[AnswerSource, ...], meta: dict[str, object]
+    raw: str,
+    sources: tuple[AnswerSource, ...],
+    meta: dict[str, object],
+    evidence: dict[uuid.UUID, str],
+    *,
+    strict: bool,
+    support_threshold: float,
+    no_answer: str,
 ) -> tuple[RagAnswer, bool]:
     allowed = {source.chunk_id for source in sources}
     cited: set[uuid.UUID] = set()
@@ -163,11 +180,30 @@ def _validated_answer(
         cited.add(chunk_id)
         return match.group(0)
 
-    answer = _CITATION.sub(replace, raw).strip()
-    grounded = bool(cited) and not invalid
+    cleaned = _CITATION.sub(replace, raw).strip()
+    report = verify_answer(cleaned, evidence, support_threshold=support_threshold)
+    kept = report.supported
+    meta = {
+        **meta,
+        "sentences": len(report.checks),
+        "unsupported_sentences": len(report.unsupported),
+    }
+    if strict and report.unsupported:
+        if not kept:
+            return (
+                RagAnswer(
+                    answer=no_answer,
+                    sources=sources,
+                    evidence_level=EvidenceLevel.UNCERTAIN,
+                    retrieval_meta=meta,
+                ),
+                invalid,
+            )
+        cleaned = " ".join(kept)
+    grounded = bool(cited) and not invalid and report.fully_grounded
     return (
         RagAnswer(
-            answer=answer,
+            answer=cleaned,
             sources=sources,
             evidence_level=EvidenceLevel.GROUNDED if grounded else EvidenceLevel.UNCERTAIN,
             retrieval_meta=meta,
