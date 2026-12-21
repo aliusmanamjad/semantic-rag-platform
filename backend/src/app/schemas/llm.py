@@ -44,6 +44,8 @@ class LlmAssignmentRead(BaseModel):
     llm_model_id: uuid.UUID
     role: LlmRole
     kb_id: uuid.UUID | None = None
+    # True for the newest assignment of its (role, KB) group: the one that answers.
+    effective: bool = True
 
 
 class LlmAssignmentWrite(BaseModel):

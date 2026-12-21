@@ -1158,6 +1158,7 @@ export interface components {
             role: "admin" | "reviewer" | "user" | "public" | "api";
             /** Format: uuid */
             kb_id?: string | null;
+            effective: boolean;
         };
         LlmAssignmentWrite: {
             /** Format: uuid */

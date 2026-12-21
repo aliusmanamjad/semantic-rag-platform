@@ -172,8 +172,9 @@ export function LlmModelManager() {
           <CardTitle className="text-base">Assignments</CardTitle>
           <CardDescription className="text-xs">
             A knowledge-base assignment wins over the role default when the retrieved evidence comes
-            from that knowledge base. Several models may serve the same role or KB - the most
-            recently assigned one wins.
+            from that knowledge base. Several models may serve the same role or KB: the newest
+            assignment is Active and answers; older ones are Shadowed. Re-assign a model to make it
+            active again.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -246,6 +247,11 @@ export function LlmModelManager() {
                   <span className="truncate text-muted-foreground">
                     {modelName(item.llm_model_id)}
                   </span>
+                  {item.effective ? (
+                    <Badge variant="success">Active</Badge>
+                  ) : (
+                    <Badge variant="outline">Shadowed</Badge>
+                  )}
                   <Button
                     type="button"
                     size="sm"

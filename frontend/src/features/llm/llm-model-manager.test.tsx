@@ -26,7 +26,9 @@ const state = vi.hoisted(() => ({
         updated_at: "2026-12-18T00:00:00Z",
       },
     ],
-    assignments: [{ id: "a1", llm_model_id: "m1", role: "user" as const, kb_id: "kb-1" }],
+    assignments: [
+      { id: "a1", llm_model_id: "m1", role: "user" as const, kb_id: "kb-1", effective: true },
+    ],
     isLoading: false,
     error: null as string | null,
     message: null as string | null,

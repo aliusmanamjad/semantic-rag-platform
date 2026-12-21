@@ -147,11 +147,18 @@ def test_assignments_upsert_and_resolve_by_role_and_kb(
         json={"llm_model_id": third["id"], "role": "user", "kb_id": str(kb)},
     )
     assert extra.status_code == 200, extra.text
-    assert len(client.get("/api/v1/llm-assignments").json()) == 3
+    listed = client.get("/api/v1/llm-assignments").json()
+    assert len(listed) == 3
+    effective = {item["id"]: item["effective"] for item in listed}
+    assert effective[extra.json()["id"]] is True
+    assert effective[exact.json()["id"]] is False
+    assert effective[default.json()["id"]] is True
     with app.state.session_factory() as session:
         assert resolve_model(session, "user", {kb}).label == "Third model"
 
     assert client.delete(f"/api/v1/llm-assignments/{extra.json()['id']}").status_code == 204
+    listed = {item["id"]: item for item in client.get("/api/v1/llm-assignments").json()}
+    assert listed[exact.json()["id"]]["effective"] is True
     with app.state.session_factory() as session:
         assert resolve_model(session, "user", {kb}).label == "KB model"
 

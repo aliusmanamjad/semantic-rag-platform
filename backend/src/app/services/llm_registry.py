@@ -91,9 +91,21 @@ class LlmRegistryService:
 
     def assignments(self) -> list[LlmAssignmentRead]:
         rows = self._session.scalars(
-            select(LlmAssignment).order_by(LlmAssignment.role, LlmAssignment.kb_id)
+            select(LlmAssignment).order_by(
+                LlmAssignment.role,
+                LlmAssignment.kb_id,
+                LlmAssignment.updated_at.desc(),
+                LlmAssignment.id.desc(),
+            )
         ).all()
-        return [_assignment(row) for row in rows]
+        effective: set[uuid.UUID] = set()
+        seen: set[tuple[str, uuid.UUID | None]] = set()
+        for row in rows:
+            group = (row.role, row.kb_id)
+            if group not in seen:
+                seen.add(group)
+                effective.add(row.id)
+        return [_assignment(row, row.id in effective) for row in rows]
 
     def assign(self, payload: LlmAssignmentWrite, actor_id: uuid.UUID) -> LlmAssignmentRead:
         if self._session.get(LlmModel, payload.llm_model_id) is None:
@@ -118,7 +130,20 @@ class LlmRegistryService:
         row.updated_by = actor_id
         self._session.commit()
         self._session.refresh(row)
-        return _assignment(row)
+        return _assignment(row, self._is_effective(row))
+
+    def _is_effective(self, row: LlmAssignment) -> bool:
+        """Whether this row is the newest assignment of its (role, KB) group."""
+        statement = select(LlmAssignment.id).where(
+            LlmAssignment.role == row.role,
+            LlmAssignment.kb_id.is_(None)
+            if row.kb_id is None
+            else LlmAssignment.kb_id == row.kb_id,
+        )
+        newest = self._session.scalar(
+            statement.order_by(LlmAssignment.updated_at.desc(), LlmAssignment.id.desc()).limit(1)
+        )
+        return newest == row.id
 
     def unassign(self, assignment_id: uuid.UUID, actor_id: uuid.UUID) -> None:
         _ = actor_id
@@ -228,12 +253,13 @@ def _read(row: LlmModel) -> LlmModelRead:
     )
 
 
-def _assignment(row: LlmAssignment) -> LlmAssignmentRead:
+def _assignment(row: LlmAssignment, effective: bool) -> LlmAssignmentRead:
     return LlmAssignmentRead(
         id=row.id,
         llm_model_id=row.llm_model_id,
         role=cast(LlmRole, row.role),
         kb_id=row.kb_id,
+        effective=effective,
     )
 
 

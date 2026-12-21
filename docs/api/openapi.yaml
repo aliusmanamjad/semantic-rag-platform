@@ -1276,12 +1276,13 @@ components:
         api_key: { type: [string, "null"] }
     LlmAssignment:
       type: object
-      required: [id, llm_model_id, role]
+      required: [id, llm_model_id, role, effective]
       properties:
         id: { type: string, format: uuid }
         llm_model_id: { type: string, format: uuid }
         role: { type: string, enum: [admin, reviewer, user, public, api] }
         kb_id: { type: [string, "null"], format: uuid }
+        effective: { type: boolean }
     LlmAssignmentWrite:
       type: object
       required: [llm_model_id, role]
