@@ -6,6 +6,7 @@ import {
   assignLlm,
   createLlmModel,
   deleteLlmModel,
+  setLlmAssignmentActive,
   unassignLlm,
   updateLlmModel,
 } from "@/lib/api/mutations";
@@ -29,8 +30,18 @@ export function useLlmModels() {
   const remove = useMutation({ mutationFn: deleteLlmModel, onSuccess: invalidate });
   const assign = useMutation({ mutationFn: assignLlm, onSuccess: invalidate });
   const unassign = useMutation({ mutationFn: unassignLlm, onSuccess: invalidate });
+  const setActive = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      setLlmAssignmentActive(id, isActive),
+    onSuccess: invalidate,
+  });
   const mutationError =
-    create.error ?? update.error ?? remove.error ?? assign.error ?? unassign.error;
+    create.error ??
+    update.error ??
+    remove.error ??
+    assign.error ??
+    unassign.error ??
+    setActive.error;
   const queryError = models.error ?? assignments.error;
 
   return {
@@ -45,7 +56,8 @@ export function useLlmModels() {
       update.isPending ||
       remove.isPending ||
       assign.isPending ||
-      unassign.isPending,
+      unassign.isPending ||
+      setActive.isPending,
     refresh: () => {
       void models.refetch();
       void assignments.refetch();
@@ -55,5 +67,6 @@ export function useLlmModels() {
     remove: (id: string) => remove.mutateAsync(id),
     assign: (body: LlmAssignmentWrite) => assign.mutateAsync(body),
     unassign: (id: string) => unassign.mutateAsync(id),
+    setActive: (id: string, isActive: boolean) => setActive.mutateAsync({ id, isActive }),
   };
 }

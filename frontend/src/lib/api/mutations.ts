@@ -162,6 +162,13 @@ export function unassignLlm(id: string): Promise<void> {
   });
 }
 
+export function setLlmAssignmentActive(id: string, isActive: boolean): Promise<LlmAssignment> {
+  return apiFetch(apiPath("/api/v1/llm-assignments/{assignment_id}", { assignment_id: id }), {
+    method: "PATCH",
+    body: { is_active: isActive },
+  });
+}
+
 export function ingestWebCaptures(kbId: string): Promise<WebIngestResult> {
   return apiFetch("/api/v1/documents/web-ingest", {
     method: "POST",

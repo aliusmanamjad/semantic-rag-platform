@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, status
 
 from app.api.deps import AdminDep, llm_registry_service_dependency
 from app.schemas.llm import (
+    LlmAssignmentPatch,
     LlmAssignmentRead,
     LlmAssignmentWrite,
     LlmModelPatch,
@@ -84,3 +85,17 @@ def assign_llm(
 )
 def unassign_llm(assignment_id: uuid.UUID, admin: AdminDep, service: ServiceDep) -> None:
     service.unassign(assignment_id, admin.id)
+
+
+@router.patch(
+    "/llm-assignments/{assignment_id}",
+    response_model=LlmAssignmentRead,
+    summary="Activate or shadow a model assignment",
+)
+def set_llm_assignment_active(
+    assignment_id: uuid.UUID,
+    payload: LlmAssignmentPatch,
+    admin: AdminDep,
+    service: ServiceDep,
+) -> LlmAssignmentRead:
+    return service.set_active(assignment_id, payload.is_active, admin.id)

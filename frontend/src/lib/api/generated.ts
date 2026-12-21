@@ -576,7 +576,8 @@ export interface paths {
         delete: operations["unassignLlm"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Activate or shadow a model assignment */
+        patch: operations["setLlmAssignmentActive"];
         trace?: never;
     };
     "/api/v1/audit-logs": {
@@ -1158,7 +1159,10 @@ export interface components {
             role: "admin" | "reviewer" | "user" | "public" | "api";
             /** Format: uuid */
             kb_id?: string | null;
-            effective: boolean;
+            is_active: boolean;
+        };
+        LlmAssignmentPatch: {
+            is_active: boolean;
         };
         LlmAssignmentWrite: {
             /** Format: uuid */
@@ -2415,6 +2419,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setLlmAssignmentActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmAssignmentPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmAssignment"];
+                };
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

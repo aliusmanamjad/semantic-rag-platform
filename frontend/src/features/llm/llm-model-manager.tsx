@@ -172,9 +172,8 @@ export function LlmModelManager() {
           <CardTitle className="text-base">Assignments</CardTitle>
           <CardDescription className="text-xs">
             A knowledge-base assignment wins over the role default when the retrieved evidence comes
-            from that knowledge base. Several models may serve the same role or KB: the newest
-            assignment is Active and answers; older ones are Shadowed. Re-assign a model to make it
-            active again.
+            from that knowledge base. Several models may serve the same role or KB: exactly one is
+            Active and answers; the others are Shadowed and can be activated with one click.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -247,10 +246,30 @@ export function LlmModelManager() {
                   <span className="truncate text-muted-foreground">
                     {modelName(item.llm_model_id)}
                   </span>
-                  {item.effective ? (
-                    <Badge variant="success">Active</Badge>
+                  {item.is_active ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      aria-pressed
+                      title="Click to shadow this assignment"
+                      disabled={registry.mutating}
+                      onClick={() => void registry.setActive(item.id, false)}
+                    >
+                      Active
+                    </Button>
                   ) : (
-                    <Badge variant="outline">Shadowed</Badge>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={false}
+                      title="Click to make this assignment active"
+                      disabled={registry.mutating}
+                      onClick={() => void registry.setActive(item.id, true)}
+                    >
+                      Shadowed
+                    </Button>
                   )}
                   <Button
                     type="button"

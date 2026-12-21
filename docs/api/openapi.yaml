@@ -564,6 +564,23 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
+    patch:
+      tags: [llm]
+      operationId: setLlmAssignmentActive
+      summary: Activate or shadow a model assignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LlmAssignmentPatch" }
+      responses:
+        "200":
+          description: Updated assignment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LlmAssignment" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [llm]
       operationId: unassignLlm
@@ -1276,13 +1293,18 @@ components:
         api_key: { type: [string, "null"] }
     LlmAssignment:
       type: object
-      required: [id, llm_model_id, role, effective]
+      required: [id, llm_model_id, role, is_active]
       properties:
         id: { type: string, format: uuid }
         llm_model_id: { type: string, format: uuid }
         role: { type: string, enum: [admin, reviewer, user, public, api] }
         kb_id: { type: [string, "null"], format: uuid }
-        effective: { type: boolean }
+        is_active: { type: boolean }
+    LlmAssignmentPatch:
+      type: object
+      required: [is_active]
+      properties:
+        is_active: { type: boolean }
     LlmAssignmentWrite:
       type: object
       required: [llm_model_id, role]
