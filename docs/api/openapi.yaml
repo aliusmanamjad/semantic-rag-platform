@@ -1001,6 +1001,18 @@ components:
         total: { type: integer, minimum: 0 }
         limit: { type: integer }
         offset: { type: integer }
+        summary: { $ref: "#/components/schemas/ChunkSummary" }
+    ChunkSummary:
+      type: object
+      required: [total, total_chars, average_chars, min_chars, max_chars]
+      properties:
+        total: { type: integer, minimum: 0 }
+        total_chars: { type: integer, minimum: 0 }
+        average_chars: { type: integer, minimum: 0 }
+        min_chars: { type: integer, minimum: 0 }
+        max_chars: { type: integer, minimum: 0 }
+        page_start: { type: [integer, "null"] }
+        page_end: { type: [integer, "null"] }
     WebCaptureDocument:
       type: object
       required: [filename, heading]

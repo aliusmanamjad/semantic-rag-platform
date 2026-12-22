@@ -20,6 +20,7 @@ from app.db.models.rag import Chunk
 from app.schemas.documents import (
     ChunkPage,
     ChunkRead,
+    ChunkSummary,
     DocumentDetail,
     DocumentPage,
     DocumentProvenance,
@@ -132,12 +133,16 @@ class DocumentService:
         )
         if version_id is None:
             return ChunkPage(items=[], total=0, limit=limit, offset=offset)
-        total = (
-            self._session.scalar(
-                select(func.count()).select_from(Chunk).where(Chunk.version_id == version_id)
-            )
-            or 0
-        )
+        total, total_chars, min_chars, max_chars, page_start, page_end = self._session.execute(
+            select(
+                func.count(Chunk.id),
+                func.coalesce(func.sum(func.length(Chunk.text)), 0),
+                func.coalesce(func.min(func.length(Chunk.text)), 0),
+                func.coalesce(func.max(func.length(Chunk.text)), 0),
+                func.min(Chunk.page_start),
+                func.max(Chunk.page_end),
+            ).where(Chunk.version_id == version_id)
+        ).one()
         rows = self._session.scalars(
             select(Chunk)
             .where(Chunk.version_id == version_id)
@@ -150,6 +155,15 @@ class DocumentService:
             total=total,
             limit=limit,
             offset=offset,
+            summary=ChunkSummary(
+                total=total,
+                total_chars=total_chars,
+                average_chars=round(total_chars / total) if total else 0,
+                min_chars=min_chars,
+                max_chars=max_chars,
+                page_start=page_start,
+                page_end=page_end,
+            ),
         )
 
     def detail(self, context: AccessContext, doc_id: uuid.UUID) -> DocumentDetail:

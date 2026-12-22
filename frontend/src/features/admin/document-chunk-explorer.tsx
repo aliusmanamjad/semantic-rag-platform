@@ -135,6 +135,38 @@ export function DocumentChunkExplorer() {
             </p>
           ) : (
             <>
+              {chunks.page.summary !== undefined && (
+                <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                  <div className="rounded-md border p-2">
+                    <dt className="text-xs text-muted-foreground">Chunks</dt>
+                    <dd className="font-medium tabular-nums">{chunks.page.summary.total}</dd>
+                  </div>
+                  <div className="rounded-md border p-2">
+                    <dt className="text-xs text-muted-foreground">Average size</dt>
+                    <dd className="font-medium tabular-nums">
+                      {chunks.page.summary.average_chars} chars
+                    </dd>
+                  </div>
+                  <div className="rounded-md border p-2">
+                    <dt className="text-xs text-muted-foreground">Size range</dt>
+                    <dd className="font-medium tabular-nums">
+                      {chunks.page.summary.min_chars}-{chunks.page.summary.max_chars} chars
+                    </dd>
+                  </div>
+                  <div className="rounded-md border p-2">
+                    <dt className="text-xs text-muted-foreground">Total text</dt>
+                    <dd className="font-medium tabular-nums">
+                      {chunks.page.summary.total_chars} chars
+                    </dd>
+                  </div>
+                  <div className="rounded-md border p-2">
+                    <dt className="text-xs text-muted-foreground">Pages covered</dt>
+                    <dd className="font-medium tabular-nums">
+                      {chunks.page.summary.page_start ?? "-"}-{chunks.page.summary.page_end ?? "-"}
+                    </dd>
+                  </div>
+                </dl>
+              )}
               <ul className="max-h-80 divide-y overflow-auto rounded-md border">
                 {chunks.page.items.map((item) => (
                   <li key={item.id} className="px-3 py-2">

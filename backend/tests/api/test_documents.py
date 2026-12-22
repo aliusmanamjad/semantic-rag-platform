@@ -359,6 +359,12 @@ def test_document_chunks_are_paginated_and_access_checked(
     assert body["limit"] == 2
     assert [item["seq"] for item in body["items"]] == [0, 1]
     assert body["items"][0]["text"] == "chunk 0"
+    summary = body["summary"]
+    assert summary["total"] == 3
+    assert summary["total_chars"] == len("chunk 0") * 3
+    assert summary["average_chars"] == len("chunk 0")
+    assert summary["min_chars"] == summary["max_chars"] == len("chunk 0")
+    assert summary["page_start"] == 1 and summary["page_end"] == 2
     second = client.get(f"/api/v1/documents/{doc_id}/chunks?limit=2&offset=2").json()
     assert [item["seq"] for item in second["items"]] == [2]
 

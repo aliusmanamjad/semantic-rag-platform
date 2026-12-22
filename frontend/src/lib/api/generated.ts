@@ -872,6 +872,16 @@ export interface components {
             total: number;
             limit: number;
             offset: number;
+            summary?: components["schemas"]["ChunkSummary"];
+        };
+        ChunkSummary: {
+            total: number;
+            total_chars: number;
+            average_chars: number;
+            min_chars: number;
+            max_chars: number;
+            page_start?: number | null;
+            page_end?: number | null;
         };
         WebCaptureDocument: {
             filename: string;

@@ -46,11 +46,24 @@ class ChunkRead(BaseModel):
     page_end: int
 
 
+class ChunkSummary(BaseModel):
+    """Chunking statistics for one document version."""
+
+    total: int = Field(ge=0)
+    total_chars: int = Field(ge=0)
+    average_chars: int = Field(ge=0)
+    min_chars: int = Field(ge=0)
+    max_chars: int = Field(ge=0)
+    page_start: int | None = None
+    page_end: int | None = None
+
+
 class ChunkPage(BaseModel):
     items: list[ChunkRead]
     total: int = Field(ge=0)
     limit: int
     offset: int
+    summary: ChunkSummary | None = None
 
 
 class WebCaptureDocument(BaseModel):
