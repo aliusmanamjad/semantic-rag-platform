@@ -18,10 +18,11 @@ function message(overrides: Partial<ChatMessageView> = {}): ChatMessageView {
 }
 
 describe("MessageBubble", () => {
-  it("hides citation markers from assistant prose", () => {
+  it("numbers citations and hides raw chunk ids from assistant prose", () => {
     render(<MessageBubble message={message()} />);
 
-    expect(screen.getByText("The plot fee is 500.")).toBeInTheDocument();
+    expect(screen.getByText("The plot fee is 500 [1].")).toBeInTheDocument();
+    expect(screen.getByText("[1] Source 11111111")).toBeInTheDocument();
     expect(screen.queryByText(new RegExp(CHUNK))).toBeNull();
   });
 

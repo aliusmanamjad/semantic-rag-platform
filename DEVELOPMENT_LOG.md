@@ -686,3 +686,11 @@ Branch `feat/retrieval-guardrails-cache` (from `main`).
 **Verification:** backend ruff/format/mypy clean (53 source files); API + unit suite passes on disposable `rag_test` (187 tests), including grounding, fusion, FAQ and cache coverage. Frontend tsc/eslint/prettier clean, 40 files / 114 Vitest tests. Live: keyword search on the Inbox KB returns candidates while a random KB returns none; the cross-encoder loads and ranks a relevant chunk above an unrelated one.
 
 **Known issues:** "zero hallucinations / zero data leak" is a guardrail target, not a proof - the verifier is lexical, not entailment-based, and public chat still needs a public KB to answer from. Reranking is enabled in the local `.env`. The re-embedding rebuild was not run.
+
+## 2026-12-22 (follow-up) - ACM-style answer rendering with adjustable text size
+
+**Completed:** assistant answers in the chat now render as an ACM-style paper: serif body at a readable measure with title-style section headings, bullet and numbered lists, and numbered references ([1], [2]…) mapped from the inline chunk citations to the source documents and pages. Raw chunk ids no longer appear in the prose (user text is untouched); uncited sources are not listed as references. An A-/A+ control above the conversation adjusts the answer text size (four steps, persisted per browser). The API keeps the raw citation markers in stored content for provenance and validation.
+
+**Files:** frontend `features/chat/{answer-paper.tsx,answer-paper.test.tsx,message-bubble.tsx,message-bubble.test.tsx,message-list.tsx}`.
+
+**Verification:** `tsc`/eslint/prettier clean; the full Vitest suite passes (41 files / 115 tests), including the paper formatting (headings, lists, reference mapping, no-citation case) and the bubble's citation numbering.

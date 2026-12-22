@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { AnswerPaper } from "./answer-paper";
 import { SourceChips } from "./source-chips";
 import type { ChatMessageView } from "./types";
 
@@ -82,7 +83,11 @@ export function MessageBubble({ message }: { message: ChatMessageView }) {
             <span className="text-xs text-muted-foreground">Incomplete answer</span>
           )}
         </div>
-        <p className="whitespace-pre-wrap text-sm">{shown}</p>
+        {isAssistant ? (
+          <AnswerPaper content={message.content} sources={message.sources} />
+        ) : (
+          <p className="whitespace-pre-wrap text-sm">{shown}</p>
+        )}
         <div className="mt-3">
           <SourceChips sources={message.sources} />
         </div>
