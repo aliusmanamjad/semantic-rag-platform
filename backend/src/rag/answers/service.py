@@ -193,17 +193,21 @@ def _validated_answer(
         # Cited but paraphrased sentences are kept and downgrade the evidence
         # level instead of discarding a possibly correct answer.
         kept = tuple(check.sentence for check in report.checks if check.cited)
-        if not kept:
-            return (
-                RagAnswer(
-                    answer=no_answer,
-                    sources=sources,
-                    evidence_level=EvidenceLevel.UNCERTAIN,
-                    retrieval_meta=meta,
-                ),
-                invalid,
-            )
-        cleaned = " ".join(kept)
+        if kept:
+            cleaned = " ".join(kept)
+        # Related evidence exists and the model answered: never replace the
+        # whole answer with the uncertainty text. It stays visible as
+        # UNCERTAIN; only an empty answer falls back to the no-answer text.
+    if not cleaned:
+        return (
+            RagAnswer(
+                answer=no_answer,
+                sources=sources,
+                evidence_level=EvidenceLevel.UNCERTAIN,
+                retrieval_meta=meta,
+            ),
+            invalid,
+        )
     grounded = (
         bool(cited)
         and not invalid

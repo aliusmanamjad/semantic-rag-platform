@@ -110,15 +110,25 @@ def test_strict_mode_keeps_cited_but_paraphrased_sentences() -> None:
     assert answer.retrieval_meta["weakly_supported_sentences"] == 1
 
 
-def test_strict_mode_replaces_a_fully_ungrounded_answer() -> None:
+def test_strict_mode_keeps_an_uncited_answer_as_uncertain() -> None:
     provider = FakeLlmProvider(["Completely unrelated statement."])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert answer.answer == "Completely unrelated statement."
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.retrieval_meta["uncited_sentences"] == 1
+
+
+def test_empty_model_output_falls_back_to_the_no_answer_text() -> None:
+    provider = FakeLlmProvider([""])
     service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
 
     answer = service.answer("q?", (_chunk(),), ())
 
     assert answer.answer == load_prompt("no-answer-v1.txt").strip()
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
-    assert answer.retrieval_meta["uncited_sentences"] == 1
 
 
 def test_tokens_stream_incrementally_without_invented_citations() -> None:
