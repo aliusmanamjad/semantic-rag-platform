@@ -154,6 +154,8 @@ class Settings(BaseSettings):
     # Strict guardrails: drop uncited or unsupported sentences from the answer.
     rag_strict_citations: bool = True
     rag_citation_support_threshold: float = Field(default=0.3, ge=0, le=1)
+    # Multi-step critique & revision: draft, re-check against the evidence, revise.
+    rag_critique_enabled: bool = False
     chat_default_title: str = Field(default="New chat", min_length=1)
     chat_title_max_chars: int = Field(default=60, gt=0)
     chat_max_question_chars: int = Field(default=8_000, gt=0)
@@ -325,6 +327,8 @@ class Settings(BaseSettings):
             rewrite_enabled=self.rag_followup_rewrite_enabled,
             strict_citations=self.rag_strict_citations,
             citation_support_threshold=self.rag_citation_support_threshold,
+            critique_enabled=self.rag_critique_enabled,
+            critique_prompt=load_prompt(f"revise-{version}.txt"),
         )
 
     @property

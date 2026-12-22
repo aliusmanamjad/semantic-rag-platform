@@ -56,6 +56,7 @@ def test_settings(tmp_path: Path) -> Settings:
         public_chat_kb_ids="",
         rerank_enabled=False,
         semantic_cache_enabled=False,
+        rag_critique_enabled=False,
         retrieval_top_k=5,
         auth_rate_limit="1000/minute",
         documents_dir=data / "documents",

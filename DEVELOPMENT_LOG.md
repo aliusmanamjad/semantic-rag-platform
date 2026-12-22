@@ -694,3 +694,13 @@ Branch `feat/retrieval-guardrails-cache` (from `main`).
 **Files:** frontend `features/chat/{answer-paper.tsx,answer-paper.test.tsx,message-bubble.tsx,message-bubble.test.tsx,message-list.tsx}`.
 
 **Verification:** `tsc`/eslint/prettier clean; the full Vitest suite passes (41 files / 115 tests), including the paper formatting (headings, lists, reference mapping, no-citation case) and the bubble's citation numbering.
+
+## 2026-12-22 (follow-up) - Multi-step critique and revision of answers
+
+**Completed:** an optional second answer stage (`RAG_CRITIQUE_ENABLED`) drafts the answer, re-checks the draft against the retrieved evidence and streams only the revised, final version; the revision prompt asks for missing context to be added, unsupported claims removed, citations kept and the list of sources used to be indicated. The stage is off by default, pinned off in tests, and enabled in the local environment. Prompt added as `rag/prompts/revise-v1.txt` and wired through `AnswerConfig.critique_prompt`.
+
+**Files:** `backend/src/rag/{domain/answer.py,answers/service.py,prompts/revise-v1.txt}`, `backend/src/app/core/config.py`, `backend/tests/{conftest.py,unit/test_b7_answer.py}`, `.env.example`.
+
+**Verification:** backend ruff/format/mypy clean; the full API + unit suite passes on disposable `rag_test` (200+ tests), including the new critique test proving the draft is buffered, the revision prompt receives the draft and evidence, and only the revision is streamed.
+
+**Known issues:** the critique stage doubles LLM calls per answer, so first-token latency grows; disable with `RAG_CRITIQUE_ENABLED=false` if speed matters more than depth.

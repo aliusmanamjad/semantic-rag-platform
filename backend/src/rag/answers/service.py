@@ -88,7 +88,7 @@ class AnswerService:
         yield RagEvent(type=RagEventType.SOURCES, sources=sources)
         citation_filter = CitationFilter(frozenset(source.chunk_id for source in sources))
         raw_parts: list[str] = []
-        for delta in self._provider.stream(self._messages(question, chunks, history), self._llm):
+        for delta in self._answer_deltas(question, chunks, history):
             raw_parts.append(delta)
             for safe in citation_filter.push(delta):
                 yield RagEvent(type=RagEventType.TOKEN, delta=safe)
@@ -107,6 +107,32 @@ class AnswerService:
         )
         yield RagEvent(type=RagEventType.DONE, answer=answer)
         _ = invalid
+
+    def _answer_deltas(
+        self, question: str, chunks: Sequence[RetrievedChunk], history: Sequence[ChatTurn]
+    ) -> Iterator[str]:
+        """Stream the answer, or draft first and stream only the revision."""
+        if not self._config.critique_enabled:
+            return self._provider.stream(self._messages(question, chunks, history), self._llm)
+        draft = "".join(self._provider.stream(self._messages(question, chunks, history), self._llm))
+        return self._provider.stream(
+            self._revision_messages(question, chunks, history, draft), self._llm
+        )
+
+    def _revision_messages(
+        self,
+        question: str,
+        chunks: Sequence[RetrievedChunk],
+        history: Sequence[ChatTurn],
+        draft: str,
+    ) -> tuple[LlmMessage, LlmMessage]:
+        prompt = Template(self._config.critique_prompt).substitute(
+            history=self._history(history), evidence=self._evidence(chunks), draft=draft
+        )
+        return (
+            LlmMessage(role="system", content=prompt),
+            LlmMessage(role="user", content=question),
+        )
 
     def _messages(
         self, question: str, chunks: Sequence[RetrievedChunk], history: Sequence[ChatTurn]
@@ -137,6 +163,8 @@ class AnswerService:
     def _validate(self) -> None:
         if self._config.context_max_chars <= 0 or self._config.history_turns < 0:
             raise ValidationError("Answer context and history limits are invalid.")
+        if self._config.critique_enabled and not self._config.critique_prompt.strip():
+            raise ValidationError("The critique prompt is not configured.")
         if self._llm.max_tokens <= 0 or not self._llm.model_id:
             raise ValidationError("The LLM is not configured.")
 

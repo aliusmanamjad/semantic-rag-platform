@@ -69,6 +69,8 @@ class AnswerConfig:
     rewrite_enabled: bool
     strict_citations: bool = True
     citation_support_threshold: float = 0.3
+    critique_enabled: bool = False
+    critique_prompt: str = ""
 
 
 __all__ = [

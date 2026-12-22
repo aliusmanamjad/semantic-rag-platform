@@ -1,4 +1,4 @@
-﻿"""B7 API tests: SSE chat, persistence, public isolation and API keys."""
+"""B7 API tests: SSE chat, persistence, public isolation and API keys."""
 
 from __future__ import annotations
 

@@ -173,3 +173,36 @@ def test_followup_rewrite_uses_history() -> None:
 
     assert rewritten == "Standalone policy question?"
     assert provider.calls[0][0][0].role == "system"
+
+
+def _critique_config() -> AnswerConfig:
+    return AnswerConfig(
+        answer_prompt=load_prompt("answer-v1.txt"),
+        no_answer_prompt=load_prompt("no-answer-v1.txt"),
+        rewrite_prompt=load_prompt("rewrite-v1.txt"),
+        context_max_chars=2000,
+        history_turns=4,
+        rewrite_enabled=False,
+        critique_enabled=True,
+        critique_prompt=load_prompt("revise-v1.txt"),
+    )
+
+
+def test_critique_streams_only_the_revised_answer() -> None:
+    provider = FakeLlmProvider(
+        ["draft without citation", f"The retained evidence is immutable [{_CHUNK_ID}]."]
+    )
+    service = create_answer_service(config=_critique_config(), llm_config=_llm(), provider=provider)
+
+    events = list(
+        stream_answer(service=service, question="What is retained?", chunks=(_chunk(),), history=())
+    )
+    tokens = "".join(event.delta for event in events if event.type is RagEventType.TOKEN)
+
+    assert "draft without citation" not in tokens
+    assert str(_CHUNK_ID) in tokens
+    assert len(provider.calls) == 2
+    system, user = provider.calls[1][0]
+    assert "draft without citation" in system.content
+    assert "The retained evidence is immutable." in system.content
+    assert user.content == "What is retained?"
