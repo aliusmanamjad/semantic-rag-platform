@@ -208,6 +208,21 @@ def _validated_answer(
             ),
             invalid,
         )
+    if cleaned.strip() == no_answer.strip():
+        # The model gave up although evidence exists: answer vaguely by
+        # quoting the closest passage instead of refusing outright.
+        hedged = _hedged_excerpt(sources[0], evidence) if sources else None
+        if hedged is not None:
+            meta = {**meta, "fallback": "extractive"}
+            return (
+                RagAnswer(
+                    answer=hedged,
+                    sources=sources,
+                    evidence_level=EvidenceLevel.UNCERTAIN,
+                    retrieval_meta=meta,
+                ),
+                invalid,
+            )
     grounded = (
         bool(cited)
         and not invalid
@@ -223,6 +238,18 @@ def _validated_answer(
             retrieval_meta=meta,
         ),
         invalid,
+    )
+
+
+def _hedged_excerpt(source: AnswerSource, evidence: dict[uuid.UUID, str]) -> str | None:
+    """Quote the closest evidence passage when the model cannot commit."""
+    text = " ".join(evidence.get(source.chunk_id, "").split())
+    if not text:
+        return None
+    excerpt = text[:280].rsplit(" ", 1)[0] if len(text) > 280 else text
+    return (
+        "I could not find a direct statement for that, but the closest passage in the "
+        f'documents says: "{excerpt}" [{source.chunk_id}]'
     )
 
 

@@ -131,6 +131,20 @@ def test_empty_model_output_falls_back_to_the_no_answer_text() -> None:
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
 
 
+def test_refusal_with_evidence_falls_back_to_a_hedged_excerpt() -> None:
+    provider = FakeLlmProvider([load_prompt("no-answer-v1.txt").strip()])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert answer.answer != load_prompt("no-answer-v1.txt").strip()
+    assert "closest passage" in answer.answer
+    assert "The retained evidence is immutable." in answer.answer
+    assert str(_CHUNK_ID) in answer.answer
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.retrieval_meta["fallback"] == "extractive"
+
+
 def test_tokens_stream_incrementally_without_invented_citations() -> None:
     unknown = uuid.uuid4()
     provider = FakeLlmProvider([f"Known [{_CHUNK_ID}] invented [{unknown}] end."])

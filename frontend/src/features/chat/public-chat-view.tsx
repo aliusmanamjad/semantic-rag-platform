@@ -80,6 +80,7 @@ export function PublicChatView() {
         emptyDescription="Ask about One Window forms, building rules, the Master Plan or public notices. Answers cite their public sources."
         onSubmit={(question) => chat.submit(question)}
         onStop={chat.stop}
+        feedbackMode="public"
       />
     </div>
   );

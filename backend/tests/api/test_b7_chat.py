@@ -1,4 +1,4 @@
-"""B7 API tests: SSE chat, persistence, public isolation and API keys."""
+﻿"""B7 API tests: SSE chat, persistence, public isolation and API keys."""
 
 from __future__ import annotations
 
@@ -309,7 +309,7 @@ def test_regular_user_cannot_manage_api_clients(
 def test_b7_contract_paths_are_registered(api: tuple[FastAPI, TestClient]) -> None:
     paths = set(api[0].openapi()["paths"])
 
-    assert len(paths) == 45
+    assert len(paths) == 47
     assert {
         "/api/v1/conversations",
         "/api/v1/conversations/{conversation_id}",
@@ -333,4 +333,6 @@ def test_b7_contract_paths_are_registered(api: tuple[FastAPI, TestClient]) -> No
         "/api/v1/llm-assignments",
         "/api/v1/llm-assignments/{assignment_id}",
         "/api/v1/public/faqs",
+        "/api/v1/feedback",
+        "/api/v1/public/feedback",
     }.issubset(paths)

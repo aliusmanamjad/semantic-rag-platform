@@ -17,6 +17,8 @@ import type {
   Document,
   DuplicateCandidate,
   DuplicateDecision,
+  Feedback,
+  FeedbackWrite,
   KnowledgeBase,
   KnowledgeBaseWrite,
   LlmAssignment,
@@ -167,6 +169,14 @@ export function setLlmAssignmentActive(id: string, isActive: boolean): Promise<L
     method: "PATCH",
     body: { is_active: isActive },
   });
+}
+
+export function recordFeedback(body: FeedbackWrite): Promise<Feedback> {
+  return apiFetch("/api/v1/feedback", { method: "POST", body });
+}
+
+export function recordPublicFeedback(body: FeedbackWrite): Promise<Feedback> {
+  return apiFetch("/api/v1/public/feedback", { method: "POST", body });
 }
 
 export function ingestWebCaptures(kbId: string): Promise<WebIngestResult> {

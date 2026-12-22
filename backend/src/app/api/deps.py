@@ -31,6 +31,7 @@ from app.services.document_actions import DocumentLifecycleService
 from app.services.document_attention import DocumentAttentionService
 from app.services.duplicates import DuplicateService
 from app.services.faq_cache import FaqService, SemanticCache
+from app.services.feedback import FeedbackService
 from app.services.llm_registry import LlmRegistryService, LlmResolver
 from app.services.ops import ReadinessService
 from app.services.public_chat import PublicChatStore
@@ -357,6 +358,10 @@ def semantic_cache_dependency(
 
 def faq_service_dependency(request: Request, session: SessionDep) -> FaqService:
     return FaqService(session, request.app.state.settings)
+
+
+def feedback_service_dependency(session: SessionDep) -> FeedbackService:
+    return FeedbackService(session)
 
 
 def llm_registry_service_dependency(session: SessionDep) -> LlmRegistryService:

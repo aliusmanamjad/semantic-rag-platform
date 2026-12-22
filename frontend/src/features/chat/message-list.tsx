@@ -13,6 +13,7 @@ interface MessageListProps {
   error: string | null;
   emptyTitle: string;
   emptyDescription: string;
+  feedbackMode: "authenticated" | "public";
 }
 
 // Answer text sizes cycled by the A-/A+ control; persisted per browser.
@@ -25,6 +26,7 @@ export function MessageList({
   error,
   emptyTitle,
   emptyDescription,
+  feedbackMode,
 }: MessageListProps) {
   const [step, setStep] = useState(1);
 
@@ -45,6 +47,14 @@ export function MessageList({
   if (messages.length === 0) {
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
+
+  const questionFor = (index: number): string => {
+    for (let i = index - 1; i >= 0; i -= 1) {
+      const candidate = messages[i];
+      if (candidate !== undefined && candidate.role === "user") return candidate.content;
+    }
+    return "";
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -86,8 +96,13 @@ export function MessageList({
         style={{ "--chat-answer-size": SIZES[step] } as CSSProperties}
         className="flex max-h-[55vh] min-h-48 flex-col gap-3 overflow-y-auto rounded-card border bg-muted/20 p-3 lg:max-h-none lg:flex-1"
       >
-        {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} />
+        {messages.map((message, index) => (
+          <MessageBubble
+            key={message.id}
+            message={message}
+            question={message.role === "assistant" ? questionFor(index) : undefined}
+            feedbackMode={feedbackMode}
+          />
         ))}
       </div>
     </div>

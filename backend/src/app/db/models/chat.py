@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,3 +59,28 @@ class Faq(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     answer: Mapped[str] = mapped_column(Text, nullable=False)
     sources: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
     hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class UatFeedback(UUIDPrimaryKeyMixin, Base):
+    """A UAT user's approve/disapprove verdict on one assistant answer."""
+
+    __tablename__ = "uat_feedback"
+
+    message_ref: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    verdict: Mapped[str] = mapped_column(String(16), nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    public_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("public_sessions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint("verdict in ('approved', 'disapproved')", name="uat_feedback_verdict"),
+    )

@@ -713,6 +713,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recorded feedback */
+        get: operations["listFeedback"];
+        put?: never;
+        /** Record feedback on an answer */
+        post: operations["recordFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record feedback on a public answer */
+        post: operations["recordPublicFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-clients": {
         parameters: {
             query?: never;
@@ -1193,6 +1228,36 @@ export interface components {
             hit_count: number;
             /** Format: date-time */
             updated_at: string;
+        };
+        Feedback: {
+            /** Format: uuid */
+            id: string;
+            message_ref: string;
+            question: string;
+            answer: string;
+            /** @enum {string} */
+            verdict: "approved" | "disapproved";
+            comment?: string | null;
+            /** Format: uuid */
+            actor_user_id?: string | null;
+            /** Format: uuid */
+            public_session_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FeedbackWrite: {
+            message_ref: string;
+            question: string;
+            answer: string;
+            /** @enum {string} */
+            verdict: "approved" | "disapproved";
+            comment?: string | null;
+        };
+        FeedbackPage: {
+            items: components["schemas"]["Feedback"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         UserPage: {
             items: components["schemas"]["User"][];
@@ -2712,6 +2777,80 @@ export interface operations {
                     "application/json": components["schemas"]["Faq"][];
                 };
             };
+        };
+    };
+    listFeedback: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feedback page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackWrite"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    recordPublicFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackWrite"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
         };
     };
     listApiClients: {

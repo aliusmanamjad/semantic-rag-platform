@@ -733,6 +733,57 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/Faq" } }
+  /api/v1/feedback:
+    post:
+      tags: [feedback]
+      security: [{ CookieAuth: [] }]
+      operationId: recordFeedback
+      summary: Record feedback on an answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackWrite" }
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Feedback" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [feedback]
+      security: [{ CookieAuth: [] }]
+      operationId: listFeedback
+      summary: List recorded feedback
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Feedback page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/public/feedback:
+    post:
+      tags: [feedback]
+      security: [{ PublicSession: [] }]
+      operationId: recordPublicFeedback
+      summary: Record feedback on a public answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackWrite" }
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Feedback" }
+        "400": { $ref: "#/components/responses/BadRequest" }
 
   /api/v1/api-clients:
     get:
@@ -1334,6 +1385,36 @@ components:
         sources: { type: array, items: { type: object, additionalProperties: true } }
         hit_count: { type: integer, minimum: 1 }
         updated_at: { type: string, format: date-time }
+    Feedback:
+      type: object
+      required: [id, message_ref, question, answer, verdict, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        message_ref: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        verdict: { type: string, enum: [approved, disapproved] }
+        comment: { type: [string, "null"] }
+        actor_user_id: { type: [string, "null"], format: uuid }
+        public_session_id: { type: [string, "null"], format: uuid }
+        created_at: { type: string, format: date-time }
+    FeedbackWrite:
+      type: object
+      required: [message_ref, question, answer, verdict]
+      properties:
+        message_ref: { type: string, maxLength: 64 }
+        question: { type: string }
+        answer: { type: string }
+        verdict: { type: string, enum: [approved, disapproved] }
+        comment: { type: [string, "null"] }
+    FeedbackPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Feedback" } }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
     UserPage:
       type: object
       required: [items, total, limit, offset]

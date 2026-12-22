@@ -9,6 +9,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.conversations import router as conversations_router
 from app.api.v1.documents import router as documents_router
 from app.api.v1.duplicates import router as duplicates_router
+from app.api.v1.feedback import router as feedback_router
 from app.api.v1.knowledge_bases import router as knowledge_bases_router
 from app.api.v1.llm import router as llm_router
 from app.api.v1.public import router as public_router
@@ -24,4 +25,5 @@ router.include_router(llm_router)
 router.include_router(conversations_router)
 router.include_router(rag_chat_router)
 router.include_router(public_router)
+router.include_router(feedback_router)
 router.include_router(api_clients_router)

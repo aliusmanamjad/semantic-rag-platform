@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AnswerPaper } from "./answer-paper";
+import { MessageFeedback } from "./message-feedback";
 import { SourceChips } from "./source-chips";
 import type { ChatMessageView } from "./types";
 
@@ -24,7 +25,15 @@ function readableContent(content: string): string {
     .trimEnd();
 }
 
-export function MessageBubble({ message }: { message: ChatMessageView }) {
+export function MessageBubble({
+  message,
+  question,
+  feedbackMode,
+}: {
+  message: ChatMessageView;
+  question?: string;
+  feedbackMode?: "authenticated" | "public";
+}) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const isAssistant = message.role === "assistant";
@@ -91,6 +100,14 @@ export function MessageBubble({ message }: { message: ChatMessageView }) {
         <div className="mt-3">
           <SourceChips sources={message.sources} />
         </div>
+        {isAssistant && message.status === "complete" && question !== undefined && (
+          <MessageFeedback
+            mode={feedbackMode ?? "authenticated"}
+            messageRef={message.id}
+            question={question}
+            answer={message.content}
+          />
+        )}
         {isAssistant && message.status === "complete" && message.content.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
