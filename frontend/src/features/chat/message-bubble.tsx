@@ -12,15 +12,27 @@ const evidenceLabels = {
   NO_EVIDENCE: "No evidence",
 } as const;
 
+// The API keeps [chunk-uuid] markers for provenance; readers don't need them
+// in the prose because the sources are listed below the answer.
+const CITATION_MARKER = /[ \t]?\[[0-9a-fA-F-]{36}\]\s*/g;
+
+function readableContent(content: string): string {
+  return content
+    .replace(CITATION_MARKER, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .trimEnd();
+}
+
 export function MessageBubble({ message }: { message: ChatMessageView }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const isAssistant = message.role === "assistant";
   const Icon = isAssistant ? Sparkles : UserRound;
+  const shown = isAssistant ? readableContent(message.content) : message.content;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(message.content);
+      await navigator.clipboard.writeText(shown);
       setCopied(true);
       setCopyError(false);
     } catch {
@@ -70,7 +82,7 @@ export function MessageBubble({ message }: { message: ChatMessageView }) {
             <span className="text-xs text-muted-foreground">Incomplete answer</span>
           )}
         </div>
-        <p className="whitespace-pre-wrap text-sm">{message.content}</p>
+        <p className="whitespace-pre-wrap text-sm">{shown}</p>
         <div className="mt-3">
           <SourceChips sources={message.sources} />
         </div>

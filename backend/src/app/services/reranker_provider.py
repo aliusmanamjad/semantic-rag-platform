@@ -19,9 +19,10 @@ class _CrossEncoder(Protocol):
 class CrossEncoderReranker:
     """Re-score (question, chunk) pairs with a local cross-encoder."""
 
-    def __init__(self, model_id: str, device: str = "cpu") -> None:
+    def __init__(self, model_id: str, device: str = "cpu", min_score: float = 0.0) -> None:
         self._model_id = model_id
         self._device = device
+        self._min_score = min_score
         self._model: _CrossEncoder | None = None
 
     def rerank(
@@ -30,11 +31,7 @@ class CrossEncoderReranker:
         if not chunks or top_n <= 0:
             return ()
         scores = self._model_or_load().predict([(question, chunk.text) for chunk in chunks])
-        order = sorted(
-            range(len(chunks)),
-            key=lambda index: (-float(scores[index]), str(chunks[index].chunk_id)),
-        )
-        return tuple(chunks[index] for index in order[:top_n])
+        return select_reranked(chunks, scores, top_n=top_n, min_score=self._min_score)
 
     def _model_or_load(self) -> _CrossEncoder:
         if self._model is None:
@@ -52,4 +49,19 @@ class CrossEncoderReranker:
             raise ServiceUnavailableError("The reranker model could not load.") from exc
 
 
-__all__ = ["CrossEncoderReranker"]
+def select_reranked(
+    chunks: Sequence[RetrievedChunk],
+    scores: Sequence[float],
+    *,
+    top_n: int,
+    min_score: float,
+) -> tuple[RetrievedChunk, ...]:
+    """Keep chunks whose relevance score clears the floor, best first."""
+    ranked = sorted(
+        zip(chunks, scores, strict=False),
+        key=lambda pair: (-float(pair[1]), str(pair[0].chunk_id)),
+    )
+    return tuple(chunk for chunk, score in ranked if float(score) >= min_score)[:top_n]
+
+
+__all__ = ["CrossEncoderReranker", "select_reranked"]

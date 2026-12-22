@@ -89,7 +89,9 @@ def reranker_service_dependency(request: Request) -> Reranker | None:
     settings: Settings = request.app.state.settings
     if not settings.rerank_enabled:
         return None
-    return CrossEncoderReranker(settings.rerank_model, settings.embedding_device)
+    return CrossEncoderReranker(
+        settings.rerank_model, settings.embedding_device, settings.rerank_min_score
+    )
 
 
 def readiness_service_dependency(request: Request) -> ReadinessService:

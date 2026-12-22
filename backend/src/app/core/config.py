@@ -130,6 +130,8 @@ class Settings(BaseSettings):
     rerank_enabled: bool = False
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     rerank_top_n: int = Field(default=5, gt=0)
+    # Cross-encoder logit floor: below it the evidence is considered unrelated.
+    rerank_min_score: float = 0.0
     hnsw_ef_search: int = Field(default=64, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
     chat_history_turns: int = Field(default=6, ge=0)
