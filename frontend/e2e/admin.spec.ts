@@ -42,6 +42,19 @@ test("mock knowledge base CRUD updates the table", async ({ page }) => {
   await expect(page.getByRole("row").filter({ hasText: "E2E guides" })).toHaveCount(0);
 });
 
+test("mock clicking a knowledge base opens its documents", async ({ page }) => {
+  test.skip(!mocking, "requires mock API fixtures");
+  await signIn(page);
+  await page.goto("/admin/knowledge-bases");
+
+  const row = page.getByRole("row").filter({ hasText: "Product manuals" });
+  await row.getByRole("link", { name: "Product manuals" }).click();
+
+  await expect(page).toHaveURL(/\/admin\/documents\?kb_id=00000000-0000-4000-8000-000000000010$/);
+  await expect(page.getByRole("row").filter({ hasText: "Getting started" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Scanned appendix" })).toHaveCount(0);
+});
+
 test("mock upload stays in a non-terminal state", async ({ page }) => {
   test.skip(!mocking, "requires mock API fixtures");
   await signIn(page);

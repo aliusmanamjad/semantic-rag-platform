@@ -36,6 +36,8 @@ Enforced in the backend on every route (NFR-SEC-01). Reviewers share the admin r
 | FR-ADM-02 | User management: list, change role, deactivate | M |
 | FR-ADM-03 | Audit log for admin actions (upload, scan, review, reprocess, role change, key create/revoke); reviewers read the same log | M |
 
+**KB navigation note (2026-12-25):** clicking a knowledge-base name or document count on `/admin/knowledge-bases` opens `/admin/documents?kb_id=<id>` with the document-library KB filter preselected, showing that knowledge base's documents (D-081).
+
 ## 7. Non-functional requirements
 | ID | Requirement | Pri |
 |---|---|---|

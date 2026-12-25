@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -34,7 +35,12 @@ export function KnowledgeBaseTable({ items, onEdit, onDelete }: Props) {
         {items.map((item) => (
           <TableRow key={item.id}>
             <TableCell>
-              <span className="font-medium">{item.name}</span>
+              <Link
+                className="font-medium text-primary hover:underline"
+                href={`/admin/documents?kb_id=${encodeURIComponent(item.id)}`}
+              >
+                {item.name}
+              </Link>
               {item.description !== undefined && item.description !== null && (
                 <span className="block text-xs text-muted-foreground">{item.description}</span>
               )}
@@ -42,7 +48,15 @@ export function KnowledgeBaseTable({ items, onEdit, onDelete }: Props) {
             <TableCell>
               <AccessBadge level={item.access_level} />
             </TableCell>
-            <TableCell className="tabular-nums">{item.document_count}</TableCell>
+            <TableCell className="tabular-nums">
+              <Link
+                aria-label={`View documents in ${item.name}`}
+                className="text-primary hover:underline"
+                href={`/admin/documents?kb_id=${encodeURIComponent(item.id)}`}
+              >
+                {item.document_count}
+              </Link>
+            </TableCell>
             <TableCell className="text-muted-foreground">
               {new Date(item.created_at).toLocaleDateString()}
             </TableCell>

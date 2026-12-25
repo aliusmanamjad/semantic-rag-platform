@@ -3,7 +3,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 
 | ID | Pri | Phase | Status | Implementation | Tests |
 |---|---|---|---|---|---|
-| FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete | Vitest KB schema; Playwright KB CRUD; API `test_kb_crud_requires_admin` |
+| FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete; KB names/counts link to `/admin/documents?kb_id=<id>` with the KB filter preselected (D-081) | Vitest KB schema, `knowledge-base-table.test.tsx`, `document-manager.test.tsx`; Playwright KB CRUD and KB-to-documents click-through; API `test_kb_crud_requires_admin` |
 | FR-ADM-01 | M | 8 | ☑ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete; Sprint 3 corrects indexed/OCR/duplicate/failed counts to non-archived current state | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
 | FR-ADM-02 | M | 8 | ☑ | Backend user list/role change/deactivate (B2) and F6 admin users UI (self-edit blocked, role/status dialog, pagination) | API `test_admin_stats_users_and_audit_logs`; Vitest `user-table.test.tsx`, `users/schemas.test.ts`; Playwright F7 role change plus disabled self-edit and axe |
 | FR-ADM-03 | M | 8 | ☑ | Backend append-only audit log endpoint (B2) with SQL `action`/`target` filters and F6 audit table + filter form | API `test_admin_stats_users_and_audit_logs` (filtered and empty); Vitest `audit-log-table.test.tsx`, `schemas.test.ts` |

@@ -734,3 +734,12 @@ Branch `feat/retrieval-guardrails-cache` (from `main`).
 **Verification:** backend ruff check (src + tests) and mypy strict (`src/rag`, 55 files) clean; unit + eval suites 163 passed, 2 opt-in skipped (real-corpus evals); frontend `tsc --noEmit`, eslint and prettier check clean; Vitest 44 files / 130 tests pass. Backend restarted on `127.0.0.1:8000` (`GET /health` -> `{"status":"ok"}`).
 
 **Known issues:** the opt-in real-LLM answer eval (`REAL_ANSWER_EVAL=1`) was not run here because it needs login credentials; prompt changes are covered by the deterministic answer eval and prompt-version tests. Retrieval follow-ups remain: `RERANK_MIN_SCORE` calibration, active-version preference for the 2019 vs 2007 regulation, and section-outline indexing for guided chips.
+## 2026-12-25 - Knowledge-base click-through to its documents
+
+**Completed:** knowledge-base names and document counts on `/admin/knowledge-bases` now link to `/admin/documents?kb_id=<id>`. The admin and reviewer documents pages await `searchParams`, normalize the single `kb_id` value, and seed `DocumentManager`'s initial filter (keyed by the parameter so navigation resets it); the existing server-side document filter then lists only that knowledge base's documents with the Knowledge base select preselected.
+
+**Files:** frontend `src/features/knowledge-bases/{knowledge-base-table.tsx,knowledge-base-table.test.tsx}`, `src/features/documents/{document-manager.tsx,document-manager.test.tsx}`, `src/app/(admin)/admin/documents/page.tsx`, `src/app/(reviewer)/reviewer/documents/page.tsx`, `e2e/admin.spec.ts`; docs `ARCHITECTURE.md`, `PRD.md`, `DECISIONS.md` (D-081), `TRACEABILITY.md`.
+
+**Verification:** frontend `tsc --noEmit`, eslint and prettier check clean; targeted Vitest 3 files / 5 tests pass (KB table links, initial KB filter, existing KB schema) and full Vitest 46 files / 132 tests pass. Playwright mock click-through spec added; not executed here because the already-running dev server on port 3000 is not in mock mode (test run reached `/login` instead of the mock session). Live API `GET /api/v1/documents?kb_id=<id>` already filters server-side.
+
+**Known issues:** the earlier public-chat confidence badge request remains unimplemented.
