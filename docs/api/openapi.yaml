@@ -1480,11 +1480,12 @@ components:
         score: { type: number }
     RagAnswer:
       type: object
-      required: [answer, sources, evidence_level]
+      required: [answer, sources, evidence_level, confidence]
       properties:
         answer: { type: string }
         sources: { type: array, items: { $ref: "#/components/schemas/Source" } }
         evidence_level: { type: string, enum: [GROUNDED, UNCERTAIN, NO_EVIDENCE] }
+        confidence: { type: string, enum: [HIGH, MEDIUM, LOW] }
         retrieval_meta:
           type: object
           additionalProperties: true

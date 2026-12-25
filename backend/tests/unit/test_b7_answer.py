@@ -6,7 +6,14 @@ import uuid
 
 import pytest
 
-from rag.domain.answer import AnswerConfig, ChatRole, ChatTurn, EvidenceLevel, RagEventType
+from rag.domain.answer import (
+    AnswerConfig,
+    ChatRole,
+    ChatTurn,
+    ConfidenceLevel,
+    EvidenceLevel,
+    RagEventType,
+)
 from rag.domain.llm import LlmConfig
 from rag.domain.retrieval import RetrievedChunk
 from rag.prompts import load_prompt
@@ -54,6 +61,7 @@ def test_no_evidence_never_calls_llm() -> None:
     assert [event.type for event in events] == [RagEventType.SOURCES, RagEventType.DONE]
     assert events[-1].answer is not None
     assert events[-1].answer.evidence_level is EvidenceLevel.NO_EVIDENCE
+    assert events[-1].answer.confidence is ConfidenceLevel.LOW
     assert provider.calls == []
 
 
@@ -64,6 +72,7 @@ def test_valid_citation_is_grounded_and_evidence_is_untrusted() -> None:
     answer = service.answer("What is retained?", (_chunk(),), ())
 
     assert answer.evidence_level is EvidenceLevel.GROUNDED
+    assert answer.confidence is ConfidenceLevel.HIGH
     assert answer.sources[0].chunk_id == _CHUNK_ID
     system, user = provider.calls[0][0]
     assert "<evidence>" in system.content
@@ -81,6 +90,7 @@ def test_invalid_citation_is_removed_and_answer_is_uncertain() -> None:
     answer = service.answer("q?", (_chunk(),), ())
 
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.MEDIUM
     assert str(unknown) not in answer.answer
     assert str(_CHUNK_ID) in answer.answer
 
@@ -96,6 +106,7 @@ def test_strict_mode_drops_uncited_sentences() -> None:
     assert "uncited claim" not in answer.answer
     assert "immutable" in answer.answer
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.MEDIUM
     assert answer.retrieval_meta["uncited_sentences"] == 1
 
 
@@ -115,6 +126,7 @@ def test_strict_mode_keeps_chat_layout_when_pruning_uncited_claims() -> None:
     assert f"- The retained evidence is immutable [{_CHUNK_ID}]." in answer.answer
     assert "An uncited trailing claim." not in answer.answer
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.MEDIUM
     assert answer.retrieval_meta["uncited_sentences"] == 1
 
 
@@ -137,6 +149,7 @@ def test_markdown_table_chart_and_flow_answer_stays_grounded() -> None:
     answer = service.answer("q?", (_chunk(),), ())
 
     assert answer.evidence_level is EvidenceLevel.GROUNDED
+    assert answer.confidence is ConfidenceLevel.HIGH
     assert answer.answer == raw
     assert "| --- | --- |" in answer.answer
     assert "```chart" in answer.answer
@@ -151,6 +164,7 @@ def test_strict_mode_keeps_cited_but_paraphrased_sentences() -> None:
 
     assert "Municipal planning duties" in answer.answer
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.LOW
     assert answer.retrieval_meta["weakly_supported_sentences"] == 1
 
 
@@ -162,6 +176,7 @@ def test_strict_mode_keeps_an_uncited_answer_as_uncertain() -> None:
 
     assert answer.answer == "Completely unrelated statement."
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.LOW
     assert answer.retrieval_meta["uncited_sentences"] == 1
 
 
@@ -173,6 +188,7 @@ def test_empty_model_output_falls_back_to_the_no_answer_text() -> None:
 
     assert answer.answer == load_prompt("no-answer-v1.txt").strip()
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.LOW
 
 
 def test_refusal_with_evidence_falls_back_to_a_hedged_excerpt() -> None:
@@ -186,6 +202,7 @@ def test_refusal_with_evidence_falls_back_to_a_hedged_excerpt() -> None:
     assert "The retained evidence is immutable." in answer.answer
     assert str(_CHUNK_ID) in answer.answer
     assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.confidence is ConfidenceLevel.LOW
     assert answer.retrieval_meta["fallback"] == "extractive"
 
 

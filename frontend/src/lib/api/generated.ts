@@ -1317,6 +1317,8 @@ export interface components {
             sources: components["schemas"]["Source"][];
             /** @enum {string} */
             evidence_level: "GROUNDED" | "UNCERTAIN" | "NO_EVIDENCE";
+            /** @enum {string} */
+            confidence: "HIGH" | "MEDIUM" | "LOW";
             retrieval_meta?: {
                 top_k?: number;
                 mock?: boolean;

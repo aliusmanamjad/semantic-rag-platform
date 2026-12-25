@@ -20,6 +20,8 @@ test("mock public chat bootstraps a session and streams an answer", async ({ pag
 
   const answer = page.getByRole("article", { name: "Assistant message" });
   await expect(answer).toContainText("Mock answer to");
+  await expect(answer.getByText("Grounded", { exact: true })).toBeVisible();
+  await expect(answer.getByText("Confidence: High")).toBeVisible();
   await expect(answer.getByLabel("Source: getting-started.pdf, page 2")).toBeVisible();
 });
 

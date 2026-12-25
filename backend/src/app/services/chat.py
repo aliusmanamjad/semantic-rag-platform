@@ -33,6 +33,7 @@ from rag.domain.answer import (
     AnswerSource,
     ChatRole,
     ChatTurn,
+    ConfidenceLevel,
     EvidenceLevel,
     RagAnswer,
     RagEvent,
@@ -149,6 +150,7 @@ class ChatService:
                 answer=cached.answer,
                 sources=_answer_sources(cached.sources),
                 evidence_level=EvidenceLevel.GROUNDED,
+                confidence=ConfidenceLevel.HIGH,
                 retrieval_meta={**prepared.retrieval_meta, "cache": "semantic"},
             )
             yield RagEvent(type=RagEventType.SOURCES, sources=answer.sources)

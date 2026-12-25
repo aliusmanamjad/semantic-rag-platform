@@ -101,6 +101,7 @@ def test_rag_chat_streams_grounded_answer_and_persists_messages(
     assert event_types[1:-1] and all(kind == "token" for kind in event_types[1:-1])
     answer = _answer(events)
     assert answer["evidence_level"] == "GROUNDED"
+    assert answer["confidence"] == "HIGH"
     assert answer["sources"][0]["chunk_id"] == str(chunk_id)
 
     conversations = client.get("/api/v1/conversations").json()
@@ -264,8 +265,30 @@ def test_public_chat_short_circuits_without_public_evidence(
     assert response.status_code == 200, response.text
     answer = _answer(_events(response))
     assert answer["evidence_level"] == "NO_EVIDENCE"
+    assert answer["confidence"] == "LOW"
     assert answer["sources"] == []
     assert llm_provider.calls == []
+
+
+def test_public_chat_reports_medium_confidence_for_partial_grounding(
+    api: tuple[FastAPI, TestClient], test_settings: Settings
+) -> None:
+    app, client = api
+    app.state.settings.public_chat_enabled = True
+    chunk_id = _seed_indexed_doc(app, test_settings, "PublicConfidenceKB", KBAccessLevel.PUBLIC)
+    unknown = uuid.uuid4()
+    app.state.llm_provider = FakeLlmProvider(
+        [f"The retention policy is immutable [{chunk_id}] invented [{unknown}]."]
+    )
+    assert client.post("/api/v1/public/sessions").status_code == 201
+
+    response = client.post("/api/v1/public/chat", json={"question": "immutably"})
+
+    assert response.status_code == 200, response.text
+    answer = _answer(_events(response))
+    assert answer["evidence_level"] == "UNCERTAIN"
+    assert answer["confidence"] == "MEDIUM"
+    assert str(unknown) not in str(answer["answer"])
 
 
 def test_api_client_key_is_scoped_and_revocable(

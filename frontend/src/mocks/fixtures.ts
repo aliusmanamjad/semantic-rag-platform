@@ -304,6 +304,7 @@ export const mockRagAnswer: RagAnswer = {
   answer: "Mock answer — connect the backend for a grounded response.",
   sources: mockSources,
   evidence_level: "GROUNDED",
+  confidence: "HIGH",
   retrieval_meta: { top_k: 5, mock: true },
 };
 

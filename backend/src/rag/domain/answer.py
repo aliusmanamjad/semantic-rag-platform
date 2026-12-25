@@ -13,6 +13,12 @@ class EvidenceLevel(StrEnum):
     NO_EVIDENCE = "NO_EVIDENCE"
 
 
+class ConfidenceLevel(StrEnum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+
+
 class ChatRole(StrEnum):
     USER = "user"
     ASSISTANT = "assistant"
@@ -44,6 +50,7 @@ class RagAnswer:
     answer: str
     sources: tuple[AnswerSource, ...]
     evidence_level: EvidenceLevel
+    confidence: ConfidenceLevel
     retrieval_meta: dict[str, object] = field(default_factory=dict)
 
 
@@ -78,6 +85,7 @@ __all__ = [
     "AnswerSource",
     "ChatRole",
     "ChatTurn",
+    "ConfidenceLevel",
     "EvidenceLevel",
     "RagAnswer",
     "RagEvent",

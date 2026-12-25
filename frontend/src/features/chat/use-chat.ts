@@ -90,6 +90,7 @@ export function useChat({ mode, conversationId, onDone }: UseChatOptions) {
             content: event.answer.answer,
             sources: event.answer.sources,
             evidenceLevel: event.answer.evidence_level,
+            confidence: event.answer.confidence,
             status: "complete",
           })),
         );

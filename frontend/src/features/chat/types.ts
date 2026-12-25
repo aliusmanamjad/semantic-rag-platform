@@ -10,5 +10,6 @@ export interface ChatMessageView {
   sources: Source[];
   status: ChatMessageStatus;
   evidenceLevel?: RagAnswer["evidence_level"];
+  confidence?: RagAnswer["confidence"];
   createdAt: string;
 }

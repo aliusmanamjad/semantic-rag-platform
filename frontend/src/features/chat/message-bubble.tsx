@@ -15,6 +15,18 @@ const evidenceLabels = {
   NO_EVIDENCE: "No evidence",
 } as const;
 
+const confidenceLabels = {
+  HIGH: "High",
+  MEDIUM: "Medium",
+  LOW: "Low",
+} as const;
+
+const confidenceVariants = {
+  HIGH: "success",
+  MEDIUM: "warning",
+  LOW: "destructive",
+} as const;
+
 export function MessageBubble({
   message,
   question,
@@ -75,6 +87,14 @@ export function MessageBubble({
           {message.evidenceLevel !== undefined && (
             <Badge variant={message.evidenceLevel === "GROUNDED" ? "success" : "warning"}>
               {evidenceLabels[message.evidenceLevel]}
+            </Badge>
+          )}
+          {message.confidence !== undefined && (
+            <Badge
+              data-confidence={message.confidence}
+              variant={confidenceVariants[message.confidence]}
+            >
+              Confidence: {confidenceLabels[message.confidence]}
             </Badge>
           )}
           {message.status === "streaming" && (

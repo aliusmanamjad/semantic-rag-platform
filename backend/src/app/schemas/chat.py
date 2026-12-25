@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from rag.domain.answer import EvidenceLevel
+from rag.domain.answer import ConfidenceLevel, EvidenceLevel
 
 
 class SourceRead(BaseModel):
@@ -22,6 +22,7 @@ class RagAnswerRead(BaseModel):
     answer: str
     sources: list[SourceRead]
     evidence_level: EvidenceLevel
+    confidence: ConfidenceLevel
     retrieval_meta: dict[str, object] = Field(default_factory=dict)
 
 

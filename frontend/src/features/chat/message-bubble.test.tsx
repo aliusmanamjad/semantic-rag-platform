@@ -67,4 +67,33 @@ describe("MessageBubble", () => {
 
     expect(screen.getByText(`Look at [${CHUNK}] please`)).toBeInTheDocument();
   });
+
+  it("shows a color-coded confidence badge beside the evidence level", () => {
+    const { rerender } = render(
+      <MessageBubble
+        message={message({ evidenceLevel: "GROUNDED", confidence: "HIGH" })}
+        feedbackMode="public"
+      />,
+    );
+    expect(screen.getByText("Confidence: High")).toHaveClass("bg-success");
+    expect(screen.getByText("Grounded")).toBeInTheDocument();
+
+    rerender(
+      <MessageBubble
+        message={message({ evidenceLevel: "UNCERTAIN", confidence: "MEDIUM" })}
+        feedbackMode="public"
+      />,
+    );
+    expect(screen.getByText("Confidence: Medium")).toHaveClass("bg-warning");
+    expect(screen.getByText("Uncertain")).toBeInTheDocument();
+
+    rerender(
+      <MessageBubble
+        message={message({ evidenceLevel: "NO_EVIDENCE", confidence: "LOW" })}
+        feedbackMode="public"
+      />,
+    );
+    expect(screen.getByText("Confidence: Low")).toHaveClass("bg-destructive");
+    expect(screen.getByText("No evidence")).toBeInTheDocument();
+  });
 });

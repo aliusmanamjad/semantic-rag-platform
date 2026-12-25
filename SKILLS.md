@@ -119,7 +119,7 @@ Apply to every feature, new and already done. Derived from Karpathy's observatio
 - **Conventions:** no evidence → NO_EVIDENCE answer, no LLM call; prompt = rules + delimited untrusted evidence + history + question; validate cited sources ⊆ retrieved; return `RagAnswer`.
 - **Pitfalls:** mixing history with evidence; trusting model citations; prompt injection from documents; leaking system prompt.
 - **Tests:** out-of-scope → uncertainty; injection fixture ignored; citations map to real pages.
-- **Output:** `RagAnswer(answer, sources, retrieval_meta, evidence_level)`.
+- **Output:** `RagAnswer(answer, sources, retrieval_meta, evidence_level, confidence)`.
 
 ### 15. LLM integration
 - **Purpose:** vendor-neutral generation.

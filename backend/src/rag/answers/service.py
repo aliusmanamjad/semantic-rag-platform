@@ -8,11 +8,13 @@ from collections.abc import Iterator, Sequence
 from string import Template
 
 from rag.answers.citation_filter import CitationFilter, normalize_citations
+from rag.answers.confidence import confidence_level
 from rag.answers.grounding import verify_answer
 from rag.domain.answer import (
     AnswerConfig,
     AnswerSource,
     ChatTurn,
+    ConfidenceLevel,
     EvidenceLevel,
     RagAnswer,
     RagEvent,
@@ -80,6 +82,7 @@ class AnswerService:
                 answer=self._config.no_answer_prompt.strip(),
                 sources=(),
                 evidence_level=EvidenceLevel.NO_EVIDENCE,
+                confidence=ConfidenceLevel.LOW,
                 retrieval_meta=meta,
             )
             yield RagEvent(type=RagEventType.SOURCES, sources=())
@@ -233,6 +236,7 @@ def _validated_answer(
                 answer=no_answer,
                 sources=sources,
                 evidence_level=EvidenceLevel.UNCERTAIN,
+                confidence=ConfidenceLevel.LOW,
                 retrieval_meta=meta,
             ),
             invalid,
@@ -248,6 +252,7 @@ def _validated_answer(
                     answer=hedged,
                     sources=sources,
                     evidence_level=EvidenceLevel.UNCERTAIN,
+                    confidence=ConfidenceLevel.LOW,
                     retrieval_meta=meta,
                 ),
                 invalid,
@@ -259,11 +264,13 @@ def _validated_answer(
         and not report.weakly_supported
         and not report.needs_citation
     )
+    level = EvidenceLevel.GROUNDED if grounded else EvidenceLevel.UNCERTAIN
     return (
         RagAnswer(
             answer=cleaned,
             sources=sources,
-            evidence_level=EvidenceLevel.GROUNDED if grounded else EvidenceLevel.UNCERTAIN,
+            evidence_level=level,
+            confidence=confidence_level(report, evidence_level=level),
             retrieval_meta=meta,
         ),
         invalid,
