@@ -216,13 +216,14 @@ def _validated_answer(
         "uncited_sentences": len(report.uncited),
         "weakly_supported_sentences": len(report.weakly_supported),
     }
-    if strict and report.uncited:
-        # Hard guardrail: a sentence without any valid citation is removed.
+    if strict and report.uncited and any(check.cited for check in report.checks):
+        # Hard guardrail: a sentence without any valid citation is removed,
+        # keeping headings, list markers and line layout of what remains.
         # Cited but paraphrased sentences are kept and downgrade the evidence
         # level instead of discarding a possibly correct answer.
-        kept = tuple(check.sentence for check in report.checks if check.cited)
+        kept = report.retained.strip()
         if kept:
-            cleaned = " ".join(kept)
+            cleaned = kept
         # Related evidence exists and the model answered: never replace the
         # whole answer with the uncertainty text. It stays visible as
         # UNCERTAIN; only an empty answer falls back to the no-answer text.

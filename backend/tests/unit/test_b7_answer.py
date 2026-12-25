@@ -99,6 +99,50 @@ def test_strict_mode_drops_uncited_sentences() -> None:
     assert answer.retrieval_meta["uncited_sentences"] == 1
 
 
+def test_strict_mode_keeps_chat_layout_when_pruning_uncited_claims() -> None:
+    provider = FakeLlmProvider(
+        [
+            "### Retention\n"
+            f"- The retained evidence is immutable [{_CHUNK_ID}].\n"
+            "- An uncited trailing claim."
+        ]
+    )
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert "### Retention" in answer.answer
+    assert f"- The retained evidence is immutable [{_CHUNK_ID}]." in answer.answer
+    assert "An uncited trailing claim." not in answer.answer
+    assert answer.evidence_level is EvidenceLevel.UNCERTAIN
+    assert answer.retrieval_meta["uncited_sentences"] == 1
+
+
+def test_markdown_table_chart_and_flow_answer_stays_grounded() -> None:
+    raw = (
+        "### Retention\n"
+        "| Claim | Status |\n"
+        "| --- | --- |\n"
+        f"| The retained evidence | Immutable [{_CHUNK_ID}] |\n\n"
+        "```chart\n"
+        f"Retained evidence: 1 [{_CHUNK_ID}]\n"
+        "```\n\n"
+        "```flow\n"
+        f"Retained evidence [{_CHUNK_ID}] -> Immutable evidence [{_CHUNK_ID}]\n"
+        "```"
+    )
+    provider = FakeLlmProvider([raw])
+    service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)
+
+    answer = service.answer("q?", (_chunk(),), ())
+
+    assert answer.evidence_level is EvidenceLevel.GROUNDED
+    assert answer.answer == raw
+    assert "| --- | --- |" in answer.answer
+    assert "```chart" in answer.answer
+    assert "```flow" in answer.answer
+
+
 def test_strict_mode_keeps_cited_but_paraphrased_sentences() -> None:
     provider = FakeLlmProvider([f"Municipal planning duties are broad [{_CHUNK_ID}]."])
     service = create_answer_service(config=_config(), llm_config=_llm(), provider=provider)

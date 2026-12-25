@@ -60,7 +60,7 @@ export function MessageList({
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">
-          Answers are formatted as an ACM-style paper with numbered references.
+          Answers are formatted as chat messages with sources grouped below.
         </span>
         <div className="flex items-center gap-1">
           <Button

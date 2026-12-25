@@ -20,7 +20,7 @@
         }
       ],
       "history": [],
-      "llm_answers": ["Retained. [10000000-0000-0000-0000-000000000001]"],
+      "llm_answers": ["The retention policy is immutable. [10000000-0000-0000-0000-000000000001]"],
       "expected_evidence": "GROUNDED",
       "expected_llm_calls": 1,
       "contains": ["[10000000-0000-0000-0000-000000000001]"],

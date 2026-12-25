@@ -4,6 +4,10 @@ The prompt asks the model to cite retrieved chunks inline. This module checks
 the answer against the evidence instead of trusting it: every claim sentence
 must carry at least one citation that resolves to a retrieved chunk, and the
 sentence must share enough content with the cited text to count as supported.
+
+Markdown structure (headings, table headers/separators, fence delimiters) is
+layout, not a claim: it is skipped by the checks and preserved when uncited
+claims are pruned in strict mode.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from rag.answers.citation_filter import normalize_citations
+from rag.answers.layout import claim_units, plan_text, reconstruct
 
 __all__ = [
     "GroundingReport",
@@ -105,6 +110,8 @@ class GroundingReport:
     """All sentence verdicts for one answer."""
 
     checks: tuple[SentenceCheck, ...]
+    # Answer text keeping structural layout and only cited claim units.
+    retained: str = ""
 
     @property
     def supported(self) -> tuple[str, ...]:
@@ -160,22 +167,24 @@ def verify_answer(
     when it cites at least one known chunk and the share of its content tokens
     found in the cited text reaches `support_threshold`.
     """
-    sentences = split_sentences(normalize_citations(answer))
-    cited_by_sentence: list[tuple[UUID, ...]] = [
-        _cited_ids(sentence, evidence) for sentence in sentences
-    ]
+    plans = plan_text(normalize_citations(answer))
+    units = claim_units(plans)
+    cited_by_unit: list[tuple[UUID, ...]] = [_cited_ids(unit, evidence) for unit in units]
+    inherited = [False] * len(units)
     # A citation at the end of a list covers the items above it, so a sentence
-    # without one inherits the next citation further down.
-    inherited = [False] * len(sentences)
+    # without one inherits the next citation further down. Structural lines are
+    # not units, so headings never take part in citation inheritance.
     upcoming: tuple[UUID, ...] = ()
-    for index in range(len(sentences) - 1, -1, -1):
-        if cited_by_sentence[index]:
-            upcoming = cited_by_sentence[index]
+    for index in range(len(units) - 1, -1, -1):
+        if cited_by_unit[index]:
+            upcoming = cited_by_unit[index]
         elif upcoming:
-            cited_by_sentence[index] = upcoming
+            cited_by_unit[index] = upcoming
             inherited[index] = True
     checks: list[SentenceCheck] = []
-    for sentence, cited, was_inherited in zip(sentences, cited_by_sentence, inherited, strict=True):
+    cited_flags: list[bool] = []
+    for index, sentence in enumerate(units):
+        cited = cited_by_unit[index]
         overlap = _overlap(sentence, cited, evidence)
         checks.append(
             SentenceCheck(
@@ -183,10 +192,11 @@ def verify_answer(
                 cited=cited,
                 overlap=overlap,
                 supported=bool(cited) and overlap >= support_threshold,
-                inherited=was_inherited,
+                inherited=inherited[index],
             )
         )
-    return GroundingReport(checks=tuple(checks))
+        cited_flags.append(bool(cited))
+    return GroundingReport(checks=tuple(checks), retained=reconstruct(plans, cited_flags))
 
 
 def _cited_ids(sentence: str, evidence: dict[UUID, str]) -> tuple[UUID, ...]:
@@ -202,7 +212,7 @@ def _cited_ids(sentence: str, evidence: dict[UUID, str]) -> tuple[UUID, ...]:
 
 
 def _overlap(sentence: str, cited: tuple[UUID, ...], evidence: dict[UUID, str]) -> float:
-    tokens = content_tokens(sentence)
+    tokens = content_tokens(_CITATION.sub(" ", sentence))
     if not cited or not tokens:
         return 0.0
     reference = content_tokens(" ".join(evidence[chunk_id] for chunk_id in cited))

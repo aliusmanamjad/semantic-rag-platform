@@ -7,8 +7,12 @@ import uuid
 import pytest
 
 from rag.domain.errors import ValidationError
-from rag.domain.retrieval import RetrievalCandidate, RetrievalConfig
-from rag.services import rank_retrieval_candidates
+from rag.domain.retrieval import RetrievalCandidate, RetrievalConfig, RetrievedChunk
+from rag.services import (
+    collapse_duplicate_chunks,
+    fuse_retrieval_lists,
+    rank_retrieval_candidates,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -51,6 +55,54 @@ def test_threshold_top_k_and_deterministic_tie_break() -> None:
 def test_no_evidence_returns_empty_result() -> None:
     candidates = (_candidate(uuid.uuid4(), 0.1), _candidate(uuid.uuid4(), 0.49))
     assert rank_retrieval_candidates(candidates=candidates, config=CONFIG) == ()
+
+
+def _chunk(chunk_id: uuid.UUID, text: str, score: float = 0.5) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=chunk_id,
+        document_id=DOCUMENT_ID,
+        version_id=VERSION_ID,
+        document_name="Regulations",
+        page=1,
+        text=text,
+        score=score,
+    )
+
+
+def test_fuse_many_prefers_chunks_found_by_several_lists() -> None:
+    shared = uuid.UUID("00000000-0000-0000-0000-00000000000a")
+    only_first = uuid.UUID("00000000-0000-0000-0000-00000000000b")
+    only_second = uuid.UUID("00000000-0000-0000-0000-00000000000c")
+    first = (_chunk(shared, "sun shade"), _chunk(only_first, "pergola"))
+    second = (_chunk(shared, "sun shade"), _chunk(only_second, "canopy"))
+
+    fused = fuse_retrieval_lists(lists=(first, second), limit=2)
+
+    assert fused[0].chunk_id == shared
+    assert len(fused) == 2
+
+
+def test_fuse_many_rejects_a_non_positive_limit() -> None:
+    with pytest.raises(ValidationError):
+        fuse_retrieval_lists(lists=(), limit=0)
+
+
+def test_collapse_near_duplicates_keeps_the_best_ranked_copy() -> None:
+    words = " ".join(f"w{index}" for index in range(40))
+    best = _chunk(uuid.uuid4(), f"sun shade rule {words}", score=0.9)
+    copy = _chunk(uuid.uuid4(), f"sun shade rule {words}", score=0.8)
+    distinct = _chunk(uuid.uuid4(), "parking requirement for apartment buildings", score=0.7)
+
+    collapsed = collapse_duplicate_chunks(
+        items=(best, copy, distinct), threshold=0.85, shingle_words=5
+    )
+
+    assert [item.chunk_id for item in collapsed] == [best.chunk_id, distinct.chunk_id]
+
+
+def test_collapse_near_duplicates_rejects_invalid_settings() -> None:
+    with pytest.raises(ValidationError):
+        collapse_duplicate_chunks(items=(), threshold=1.5, shingle_words=5)
 
 
 @pytest.mark.parametrize(

@@ -208,3 +208,9 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 | ID | Status | Implementation | Tests |
 |---|---|---|---|
 | LDA-LLM-02 | DONE | LLM registry + role/KB assignments; chat resolves per principal role and evidence KB; admin UI at `/admin/llm` (side panel); API key write-only | Backend 174 API+unit tests on disposable `rag_test`; frontend 40 files / 114 Vitest tests, tsc/eslint/prettier clean; live admin registration |
+
+## Chat answer formatting (2026-12-25)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| LDA-CHAT-02 | DONE | WhatsApp-style structured answer renderer (headings, nested/ordered lists, GFM tables, accessible bar-chart and flow blocks); inline chunk markers stripped from visible prose; sources grouped once per document with unique sorted pages and `Source: <doc>, page/pages ...` aria labels; prompts and grounding updated so every claim unit is cited and strict pruning preserves Markdown layout (D-080) | Backend unit+eval suite green (2 opt-in skips), ruff and mypy strict clean; frontend tsc/eslint/prettier clean, 44 Vitest files / 130 tests pass including parser/renderer/source grouping/bubble cases and e2e label compatibility |

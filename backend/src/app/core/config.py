@@ -127,11 +127,22 @@ class Settings(BaseSettings):
     retrieval_top_k: int = Field(default=5, gt=0)
     retrieval_min_score: float = Field(default=0.83, ge=0, le=1)
     keyword_search_enabled: bool = True
+    # Per-question top_k/min_score tuning for short, vague and very long questions.
+    adaptive_retrieval_enabled: bool = False
     rerank_enabled: bool = False
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     rerank_top_n: int = Field(default=5, gt=0)
     # Cross-encoder logit floor: below it the evidence is considered unrelated.
     rerank_min_score: float = 0.0
+    # Semicolon-separated synonym groups, members pipe-separated, e.g.
+    # "pergola|paragola|pargola;sunshade|sun shade|chhajja". Used to widen both
+    # the lexical and the embedding query; empty disables expansion.
+    query_synonyms: str = ""
+    # Per-question fan-out: the question plus its 'or' alternatives and a
+    # stopword-free variant are retrieved independently and fused (RRF).
+    retrieval_fanout_max: int = Field(default=4, gt=0)
+    # Candidate depth kept for the reranker; only used when RERANK_ENABLED.
+    retrieval_recall_k: int = Field(default=50, gt=0)
     hnsw_ef_search: int = Field(default=64, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
     chat_history_turns: int = Field(default=6, ge=0)
@@ -330,6 +341,15 @@ class Settings(BaseSettings):
             critique_enabled=self.rag_critique_enabled,
             critique_prompt=load_prompt(f"revise-{version}.txt"),
         )
+
+    @property
+    def query_synonym_groups(self) -> tuple[tuple[str, ...], ...]:
+        groups: list[tuple[str, ...]] = []
+        for group in self.query_synonyms.split(";"):
+            members = tuple(member.strip() for member in group.split("|") if member.strip())
+            if len(members) > 1:
+                groups.append(members)
+        return tuple(groups)
 
     @property
     def cors_origin_list(self) -> tuple[str, ...]:

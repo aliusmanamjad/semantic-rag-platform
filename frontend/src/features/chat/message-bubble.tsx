@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AnswerPaper } from "./answer-paper";
+import { AnswerContent } from "./answer-content";
+import { stripCitations } from "./answer-format";
 import { MessageFeedback } from "./message-feedback";
-import { SourceChips } from "./source-chips";
+import { SourceList } from "./source-list";
 import type { ChatMessageView } from "./types";
 
 const evidenceLabels = {
@@ -13,17 +14,6 @@ const evidenceLabels = {
   UNCERTAIN: "Uncertain",
   NO_EVIDENCE: "No evidence",
 } as const;
-
-// The API keeps [chunk-uuid] markers for provenance; readers don't need them
-// in the prose because the sources are listed below the answer.
-const CITATION_MARKER = /[ \t]?\[[0-9a-fA-F-]{36}\]\s*/g;
-
-function readableContent(content: string): string {
-  return content
-    .replace(CITATION_MARKER, "")
-    .replace(/[ \t]+\n/g, "\n")
-    .trimEnd();
-}
 
 export function MessageBubble({
   message,
@@ -38,7 +28,9 @@ export function MessageBubble({
   const [copyError, setCopyError] = useState(false);
   const isAssistant = message.role === "assistant";
   const Icon = isAssistant ? Sparkles : UserRound;
-  const shown = isAssistant ? readableContent(message.content) : message.content;
+  // The API keeps [chunk-uuid] markers for provenance; readers get clean prose
+  // and the grouped sources below the answer.
+  const shown = isAssistant ? stripCitations(message.content) : message.content;
 
   const copy = async () => {
     try {
@@ -93,13 +85,11 @@ export function MessageBubble({
           )}
         </div>
         {isAssistant ? (
-          <AnswerPaper content={message.content} sources={message.sources} />
+          <AnswerContent content={message.content} />
         ) : (
           <p className="whitespace-pre-wrap text-sm">{shown}</p>
         )}
-        <div className="mt-3">
-          <SourceChips sources={message.sources} />
-        </div>
+        <SourceList sources={message.sources} />
         {isAssistant && message.status === "complete" && question !== undefined && (
           <MessageFeedback
             mode={feedbackMode ?? "authenticated"}

@@ -704,3 +704,33 @@ Branch `feat/retrieval-guardrails-cache` (from `main`).
 **Verification:** backend ruff/format/mypy clean; the full API + unit suite passes on disposable `rag_test` (200+ tests), including the new critique test proving the draft is buffered, the revision prompt receives the draft and evidence, and only the revision is streamed.
 
 **Known issues:** the critique stage doubles LLM calls per answer, so first-token latency grows; disable with `RAG_CRITIQUE_ENABLED=false` if speed matters more than depth.
+
+## 2026-12-24 - Retrieval recall fixes: OR keyword channel, threshold after rerank, query expansion
+
+**Completed:** diagnosed why two near-identical questions about sunshade/pergola rules returned the no-answer text: with zero chunks retrieved the answer service never calls the LLM. Three fixes: (1) the Postgres full-text channel now ORs terms instead of ANDing them - `plainto_tsquery` output is re-joined with `|` through its text form, so one unknown word (a typo like `paragola`) no longer discards the whole question; (2) when a reranker is configured the dense cosine floor moves out of the pre-fusion stage (`min_score=0` for recall) and relevance is decided by the cross-encoder's own score; (3) config-driven query expansion (`QUERY_SYNONYMS`, canonical term first, plural-tolerant token matching) appends the canonical spelling to both the lexical and embedding query.
+
+**Files:** `backend/src/rag/{retrieval/query.py,services/{retrieval,__init__}.py}`, `backend/src/app/{core/config.py,services/{retrieval,vector_store}.py}`, `backend/tests/unit/test_query_expansion.py`, `.env.example`.
+
+**Verification:** ruff/mypy (strict, rag) clean; full unit suite passes (148 tests) including the new expansion cases; `Settings` parses the local synonym groups.
+
+**Known issues:** the integration keyword test needs a live Postgres+pgvector and was not run here; section-aware chunking and the guided-query chips remain the next task.
+
+## 2026-12-24 (follow-up) - Fan-out retrieval, near-duplicate collapse and rerank floor
+
+**Completed:** live diagnosis against the real corpus showed the sunshade rule was retrievable but buried: the AND keyword channel matched 0 chunks while OR matched 2781, dense scores sat in a flat 0.86-0.88 band, and near-identical regulation copies (2007, draft, 2019) crowded the list. Changes: (1) query fan-out - the question, its 'or' alternatives and a stopword-free variant are retrieved independently and merged with a generalized RRF (`fuse_many`); (2) near-duplicate chunks are collapsed by word-shingle Jaccard before reranking, reusing the existing `NEAR_DUP_*` settings; (3) recall depth for the reranker is now `RETRIEVAL_RECALL_K` (50) with no cosine floor, and `RETRIEVAL_FANOUT_MAX` caps sub-queries; (4) the `RERANK_MIN_SCORE` default of 0.0 silently dropped everything because ms-marco cross-encoder logits are negative even for correct matches (a correct sunshade pair scored -6.9); the local environment now uses -10.0 pending eval calibration.
+
+**Files:** `backend/src/rag/{retrieval/{query,service}.py,services/{retrieval,__init__}.py}`, `backend/src/app/{core/config.py,services/retrieval.py}`, `backend/tests/unit/{test_b6_retrieval,test_query_expansion}.py`, `.env.example`.
+
+**Verification:** ruff/mypy (strict, rag) clean; unit suite passes (155 tests). Live pipeline check on the real corpus: the sunshade 3-ft rule reaches the final top-3 after rerank and the mandatory open-space table is rank 7 of the 10 chunks sent to the LLM.
+
+**Known issues:** the 2007 regulation copy still outranks the 2019 active version (authority preference needs document metadata); `RERANK_MIN_SCORE=-10` is not yet calibrated on the eval set; the section-outline index (guided chips) remains the next task.
+
+## 2026-12-25 - WhatsApp-style chat answers with grouped document sources
+
+**Completed:** replaced the ACM-style serif answer paper and per-chunk source chips with a WhatsApp-style chat renderer: headings, paragraphs, nested/ordered bullets, GFM pipe tables, and accessible fenced `chart` (horizontal bars) and `flow` (vertical steps) blocks. Inline `[chunk-uuid]` markers are stripped from visible prose (raw content stays stored for provenance); sources render once per document in first-appearance order with unique sorted pages (`p. 2` / `pp. 2, 5`) and keep the `Source: <doc>, page <n>` / `pages <n>, <m>` aria labels. Updated `answer-v1/v2` and `revise-v1/v2` prompts to request the chat layout and a citation on every factual sentence, list item, table row, chart bar and flow step (no reference-list boilerplate). Grounding is now Markdown-layout-aware (`rag/answers/layout.py`): headings, fences, table headers/separators and blank lines are structural, not uncited claims, and strict pruning preserves formatting. Also fixed the stale frontend polling test to match the existing `REVIEW_REQUIRED` no-poll behavior from `bf45968`.
+
+**Files:** frontend `src/features/chat/{answer-format.ts,answer-table.ts,answer-content.tsx,source-groups.ts,source-list.tsx,message-bubble.tsx,message-list.tsx,answer-format.test.ts,answer-content.test.tsx,source-groups.test.ts,message-bubble.test.tsx}` (removed `answer-paper.tsx`, `answer-paper.test.tsx`, `source-chips.tsx`), `src/features/documents/status.test.ts`; backend `src/rag/answers/{layout.py,grounding.py,service.py}`, `src/rag/prompts/{answer-v1.txt,answer-v2.txt,revise-v1.txt,revise-v2.txt}`, `tests/unit/{test_grounding.py,test_b7_answer.py}`, `tests/eval/{answer_cases.json,test_answer_eval.py}`; docs `ARCHITECTURE.md`, `DECISIONS.md` (D-080), `PRD.md`, `TRACEABILITY.md`.
+
+**Verification:** backend ruff check (src + tests) and mypy strict (`src/rag`, 55 files) clean; unit + eval suites 163 passed, 2 opt-in skipped (real-corpus evals); frontend `tsc --noEmit`, eslint and prettier check clean; Vitest 44 files / 130 tests pass. Backend restarted on `127.0.0.1:8000` (`GET /health` -> `{"status":"ok"}`).
+
+**Known issues:** the opt-in real-LLM answer eval (`REAL_ANSWER_EVAL=1`) was not run here because it needs login credentials; prompt changes are covered by the deterministic answer eval and prompt-version tests. Retrieval follow-ups remain: `RERANK_MIN_SCORE` calibration, active-version preference for the 2019 vs 2007 regulation, and section-outline indexing for guided chips.

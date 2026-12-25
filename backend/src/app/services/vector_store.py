@@ -18,21 +18,31 @@ from rag.domain.retrieval import RetrievalCandidate, RetrievalConfig, RetrievalR
 
 # Lexical channel: Postgres full-text ranking over the generated tsvector,
 # with the same role/KB/version filters as the dense query (pre-retrieval RBAC).
+# `plainto_tsquery` ANDs every term, which makes one unknown word (a typo such
+# as `paragola` for `pergola`) discard the whole question. Its text form is a
+# fully sanitized lexeme list, so swapping `&` for `|` yields OR semantics
+# without ever interpolating raw user input into the tsquery.
 _KEYWORD_SQL = text(
     """
+    WITH q AS (
+        SELECT replace(
+            plainto_tsquery('english', :question)::text, ' & ', ' | '
+        )::tsquery AS tsq
+    )
     SELECT c.id AS chunk_id, d.id AS document_id, v.id AS version_id,
            d.title AS document_name, c.page_start AS page, c.text,
-           ts_rank_cd(c.search_vector, plainto_tsquery('english', :question)) AS score,
+           ts_rank_cd(c.search_vector, q.tsq) AS score,
            d.kb_id AS kb_id
     FROM chunks c
     JOIN document_versions v ON v.id = c.version_id
     JOIN documents d ON d.id = v.document_id
+    CROSS JOIN q
     WHERE v.status = 'INDEXED' AND d.archived_at IS NULL
       AND d.active_version_id = v.id
       AND d.kb_id IN :allowed
       AND (CAST(:kb_id AS uuid) IS NULL OR d.kb_id = CAST(:kb_id AS uuid))
       AND (CAST(:document_id AS uuid) IS NULL OR d.id = CAST(:document_id AS uuid))
-      AND c.search_vector @@ plainto_tsquery('english', :question)
+      AND c.search_vector @@ q.tsq
     ORDER BY score DESC, c.id ASC
     LIMIT :limit
     """

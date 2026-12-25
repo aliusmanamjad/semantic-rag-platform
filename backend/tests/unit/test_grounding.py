@@ -91,3 +91,47 @@ def test_list_items_inherit_a_trailing_citation() -> None:
     assert all(check.cited == (_CHUNK,) for check in report.checks)
     assert report.checks[0].inherited is True
     assert report.needs_citation is True
+
+
+def test_markdown_layout_is_not_counted_as_uncited() -> None:
+    answer = (
+        "## Limits\n\n"
+        "| Open space | Limit |\n"
+        "| --- | --- |\n"
+        f"| The retention policy | immutable [{_CHUNK}] |\n\n"
+        "```flow\n"
+        f"The retention policy [{_CHUNK}] -> Original documents [{_CHUNK}]\n"
+        "```"
+    )
+    report = verify_answer(answer, _EVIDENCE, support_threshold=0.3)
+
+    assert report.uncited == ()
+    assert report.needs_citation is False
+    assert [check.sentence for check in report.checks] == [
+        "| The retention policy | immutable [" + str(_CHUNK) + "] |",
+        f"The retention policy [{_CHUNK}] -> Original documents [{_CHUNK}]",
+    ]
+    assert report.retained == answer
+
+
+def test_citation_after_sentence_period_belongs_to_that_sentence() -> None:
+    report = verify_answer(
+        f"The retention policy is immutable. [{_CHUNK}]",
+        _EVIDENCE,
+        support_threshold=0.3,
+    )
+
+    assert len(report.checks) == 1
+    assert report.checks[0].inherited is False
+    assert report.needs_citation is False
+    assert report.fully_grounded is True
+
+
+def test_retained_text_preserves_headings_and_list_markers() -> None:
+    answer = (
+        f"## Rules\n- The retention policy is immutable [{_CHUNK}].\n- An uncited trailing claim."
+    )
+    report = verify_answer(answer, _EVIDENCE, support_threshold=0.3)
+
+    assert report.uncited == ("An uncited trailing claim.",)
+    assert report.retained == (f"## Rules\n- The retention policy is immutable [{_CHUNK}].")
