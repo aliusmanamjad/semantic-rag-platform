@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { DocumentManager } from "@/features/documents/document-manager";
 
-export const metadata: Metadata = { title: "Documents — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Documents — LDA_CHATBOT" };
 
 interface DocumentsPageProps {
   searchParams: Promise<{ kb_id?: string | string[] }>;

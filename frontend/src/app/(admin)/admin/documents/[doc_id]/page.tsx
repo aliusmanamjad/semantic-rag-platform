@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { DocumentDetailView } from "@/features/documents/document-detail-view";
 
-export const metadata: Metadata = { title: "Document detail — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Document detail — LDA_CHATBOT" };
 
 export default async function DocumentDetailPage({
   params,

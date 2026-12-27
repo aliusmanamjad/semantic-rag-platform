@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const metadata: Metadata = { title: "API info — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "API info — LDA_CHATBOT" };
 
 const curlExample = `curl -H "X-API-Key: <your-key>" \\
   "http://localhost:3000/api/v1/knowledge-bases"`;

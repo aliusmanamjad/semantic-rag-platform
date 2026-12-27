@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { DuplicateManager } from "@/features/duplicates/duplicate-manager";
 
-export const metadata: Metadata = { title: "Review duplicates — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Review duplicates — LDA_CHATBOT" };
 
 export default function ReviewerDuplicatesPage() {
   return (

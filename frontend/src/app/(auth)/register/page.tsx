@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { RegisterForm } from "@/features/auth/register-form";
 import { registrationEnabled } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Create account — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Create account — LDA_CHATBOT" };
 
 export default function RegisterPage() {
   if (!registrationEnabled) notFound();

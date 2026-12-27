@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     settings = get_settings()
-    parser = argparse.ArgumentParser(prog="semantic-rag-backend")
+    parser = argparse.ArgumentParser(prog="lda-chatbot-backend")
     commands = parser.add_subparsers(dest="command", required=True)
     admin = commands.add_parser("create-admin", help="Create or promote an administrator")
     admin.add_argument("--email", required=True)

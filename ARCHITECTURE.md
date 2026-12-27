@@ -185,7 +185,7 @@ See §11.
 
 ## 19. Directory structure
 ```
-semantic-rag-platform/
+LDA_CHATBOT/
 ├─ PRD.md AGENTS.md ARCHITECTURE.md SKILLS.md DECISIONS.md TRACEABILITY.md DEVELOPMENT_LOG.md README.md
 ├─ .env.example .gitignore docker-compose.yml .vscode/
 ├─ backend/

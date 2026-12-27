@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { AdminChatPanel } from "@/features/chat-review/admin-chat-panel";
 
-export const metadata: Metadata = { title: "Chat Dashboard — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Chat Dashboard — LDA_CHATBOT" };
 
 export default function ChatPage() {
   return (

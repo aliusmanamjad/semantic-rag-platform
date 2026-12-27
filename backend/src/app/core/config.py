@@ -64,8 +64,8 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://localhost:6379/2"
 
     jwt_secret: str = Field(min_length=32)
-    jwt_audience: str = "semantic-rag-api"
-    jwt_issuer: str = "semantic-rag-platform"
+    jwt_audience: str = "lda-chatbot-api"
+    jwt_issuer: str = "LDA_CHATBOT"
     access_token_ttl_min: int = Field(default=15, gt=0)
     refresh_token_ttl_days: int = Field(default=14, gt=0)
     public_session_ttl_hours: int = Field(default=24, gt=0)

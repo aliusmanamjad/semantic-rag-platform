@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PublicChatView } from "@/features/chat/public-chat-view";
 import { publicChatEnabled } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Public chat — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Public chat — LDA_CHATBOT" };
 
 export default function PublicChatPage() {
   if (!publicChatEnabled) notFound();

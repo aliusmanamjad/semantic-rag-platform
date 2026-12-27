@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AdminDashboard } from "@/features/admin/admin-dashboard";
 import { AttentionQueues } from "@/features/documents/attention-queues";
 
-export const metadata: Metadata = { title: "Review — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Review — LDA_CHATBOT" };
 
 export default function ReviewerOverviewPage() {
   return (

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { UserManager } from "@/features/users/user-manager";
 
-export const metadata: Metadata = { title: "Users — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Users — LDA_CHATBOT" };
 
 export default function UsersPage() {
   return (

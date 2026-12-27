@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { AuditLogView } from "@/features/audit/audit-log-view";
 
-export const metadata: Metadata = { title: "Audit log — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Audit log — LDA_CHATBOT" };
 
 export default function AuditPage() {
   return (

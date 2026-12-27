@@ -6,7 +6,7 @@ from celery import Celery
 
 from app.core.config import Settings
 
-celery_app = Celery("semantic_rag")
+celery_app = Celery("lda_chatbot")
 
 
 def configure_celery(settings: Settings) -> Celery:

@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { AdminDashboard } from "@/features/admin/admin-dashboard";
 
-export const metadata: Metadata = { title: "Admin — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Admin — LDA_CHATBOT" };
 
 export default function AdminPage() {
   return (
