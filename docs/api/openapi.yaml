@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Semantic RAG Platform API
+  title: LDA_CHATBOT API
   version: 0.1.0
   description: Provisional UI contract (D-020). Backend Phases 1-7 implement these paths. Roles are `admin`, `reviewer` and `user`; reviewer read/action routes accept admin too.
 servers:

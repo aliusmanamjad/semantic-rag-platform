@@ -1,4 +1,4 @@
-# PRD — Semantic RAG Platform
+# PRD — LDA_CHATBOT
 v0.1 · Draft for approval · Terse by design. Priority: **M** MVP-mandatory · **S** MVP-if-time · **F** future. Unresolved items: §22 (never assumed).
 
 ## 1. Vision

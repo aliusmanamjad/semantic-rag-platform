@@ -133,7 +133,7 @@ def _crawl_website(
 ) -> None:
     target = Path(output) if output else settings.documents_dir.parent / "websites"
     config = CrawlConfig(max_pages=max_pages, download_bases=tuple(download_bases))
-    with httpx.Client(headers={"User-Agent": "semantic-rag-corpus/1.0"}) as client:
+    with httpx.Client(headers={"User-Agent": "lda-chatbot-corpus/1.0"}) as client:
         manifest = WebCorpusCrawler(client, target, config).crawl(url)
     logger.info(
         "Captured %s pages and %s documents into %s",
