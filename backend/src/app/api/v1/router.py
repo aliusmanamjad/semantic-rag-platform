@@ -14,6 +14,7 @@ from app.api.v1.knowledge_bases import router as knowledge_bases_router
 from app.api.v1.llm import router as llm_router
 from app.api.v1.public import router as public_router
 from app.api.v1.rag_chat import router as rag_chat_router
+from app.api.v1.uat import router as uat_router
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(assert_same_origin)])
 router.include_router(auth_router)
@@ -27,3 +28,4 @@ router.include_router(rag_chat_router)
 router.include_router(public_router)
 router.include_router(feedback_router)
 router.include_router(api_clients_router)
+router.include_router(uat_router)

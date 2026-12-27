@@ -1,4 +1,4 @@
-# Semantic RAG Platform
+# LDA_CHATBOT
 
 PDF knowledge bases → OCR/extraction → dedupe → chunk → embed (pgvector) → grounded, cited chat. RAG engine is a reusable service; the chatbot is one client.
 

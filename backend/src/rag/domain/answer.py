@@ -78,6 +78,7 @@ class AnswerConfig:
     citation_support_threshold: float = 0.3
     critique_enabled: bool = False
     critique_prompt: str = ""
+    review_max_loops: int = 1
 
 
 __all__ = [

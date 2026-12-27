@@ -3,7 +3,16 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -83,4 +92,39 @@ class UatFeedback(UUIDPrimaryKeyMixin, Base):
 
     __table_args__ = (
         CheckConstraint("verdict in ('approved', 'disapproved')", name="uat_feedback_verdict"),
+    )
+
+
+class UatTranscript(UUIDPrimaryKeyMixin, Base):
+    """Temporary UAT record: one public question, its answer and optional verdict."""
+
+    __tablename__ = "uat_transcripts"
+
+    message_ref: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    verdict: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    participant_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    participant_contact: Mapped[str] = mapped_column(String(200), nullable=False)
+    confidence: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    evidence_level: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    sources: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB, nullable=True)
+    execution_trace: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    public_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("public_sessions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "verdict is null or verdict in ('approved', 'disapproved')",
+            name="uat_transcripts_verdict",
+        ),
+        UniqueConstraint(
+            "public_session_id", "message_ref", name="uq_uat_transcript_session_message"
+        ),
     )

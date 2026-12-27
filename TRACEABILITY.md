@@ -3,7 +3,7 @@ Requirement → phase → status → code → tests. Update on every completed t
 
 | ID | Pri | Phase | Status | Implementation | Tests |
 |---|---|---|---|---|---|
-| FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete; KB names/counts link to `/admin/documents?kb_id=<id>` with the KB filter preselected (D-081) | Vitest KB schema, `knowledge-base-table.test.tsx`, `document-manager.test.tsx`; Playwright KB CRUD and KB-to-documents click-through; API `test_kb_crud_requires_admin` |
+| FR-KB-01 | M | 6 | ☑ | UI CRUD + access badges (F5) and backend CRUD/SQL-level visibility (B2) complete; KB names/counts link to `/admin/documents?kb_id=<id>` with the KB filter preselected (D-081); deleting a KB cascades through documents, versions, chunks and `chunk_embeddings` via DB `ON DELETE CASCADE` | Vitest KB schema, `knowledge-base-table.test.tsx`, `document-manager.test.tsx`; Playwright KB CRUD and KB-to-documents click-through; API `test_kb_crud_requires_admin`, `test_deleting_kb_deletes_its_embeddings_only` |
 | FR-ADM-01 | M | 8 | ☑ | UI stats/recent activity (F5) and backend `/admin/stats` aggregates (B2) complete; Sprint 3 corrects indexed/OCR/duplicate/failed counts to non-archived current state | Playwright mock dashboard; API `test_admin_stats_users_and_audit_logs` |
 | FR-ADM-02 | M | 8 | ☑ | Backend user list/role change/deactivate (B2) and F6 admin users UI (self-edit blocked, role/status dialog, pagination) | API `test_admin_stats_users_and_audit_logs`; Vitest `user-table.test.tsx`, `users/schemas.test.ts`; Playwright F7 role change plus disabled self-edit and axe |
 | FR-ADM-03 | M | 8 | ☑ | Backend append-only audit log endpoint (B2) with SQL `action`/`target` filters and F6 audit table + filter form | API `test_admin_stats_users_and_audit_logs` (filtered and empty); Vitest `audit-log-table.test.tsx`, `schemas.test.ts` |
@@ -214,3 +214,9 @@ Product FR/NFR/AC rows above stay open until their backend and UI behaviour exis
 | ID | Status | Implementation | Tests |
 |---|---|---|---|
 | LDA-CHAT-02 | DONE | WhatsApp-style structured answer renderer (headings, nested/ordered lists, GFM tables, accessible bar-chart and flow blocks); inline chunk markers stripped from visible prose; sources grouped once per document with unique sorted pages and `Source: <doc>, page/pages ...` aria labels; prompts and grounding updated so every claim unit is cited and strict pruning preserves Markdown layout (D-080) | Backend unit+eval suite green (2 opt-in skips), ruff and mypy strict clean; frontend tsc/eslint/prettier clean, 44 Vitest files / 130 tests pass including parser/renderer/source grouping/bubble cases and e2e label compatibility |
+
+## Effective RAG configuration display (2026-12-25)
+
+| ID | Status | Implementation | Tests |
+|---|---|---|---|
+| LDA-CONFIG-01 | DONE | `GET /api/v1/admin/config` reports effective environment-backed `Settings` only (embedding model/dim, `recursive_character` strategy, chunk size/overlap, ordered separators, retrieval top-K/min score, keyword/rerank flags, LLM provider/model); `/admin/embedding-chunk-config` displays these read-only with no edit controls or mutation; ineffective `PATCH /api/v1/admin/config`, override merge, `ConfigPatch` and frontend mutation/form schema removed; legacy `config_overrides` table retained unused pending migration decision (D-083) | API `test_admin_config_get_returns_effective_settings`, `test_admin_config_ignores_legacy_overrides`, `test_admin_config_is_read_only`; Vitest `embedding-chunk-config.test.tsx`; Playwright mock spec `mock chunk configuration page is informational only` passed |

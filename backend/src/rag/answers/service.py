@@ -114,13 +114,19 @@ class AnswerService:
     def _answer_deltas(
         self, question: str, chunks: Sequence[RetrievedChunk], history: Sequence[ChatTurn]
     ) -> Iterator[str]:
-        """Stream the answer, or draft first and stream only the revision."""
+        """Draft, then run a bounded self-review loop before emitting the final answer."""
         if not self._config.critique_enabled:
             return self._provider.stream(self._messages(question, chunks, history), self._llm)
         draft = "".join(self._provider.stream(self._messages(question, chunks, history), self._llm))
-        return self._provider.stream(
-            self._revision_messages(question, chunks, history, draft), self._llm
-        )
+        reviewed = draft
+        for _ in range(self._config.review_max_loops):
+            reviewed = "".join(
+                self._provider.stream(
+                    self._revision_messages(question, chunks, history, reviewed), self._llm
+                )
+            ).strip() or reviewed
+        # Emit the reviewed answer without starting another LLM stream.
+        return iter([reviewed])
 
     def _revision_messages(
         self,

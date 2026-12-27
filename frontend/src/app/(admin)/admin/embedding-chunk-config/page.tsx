@@ -11,7 +11,7 @@ export default function EmbeddingChunkConfigPage() {
     <>
       <PageHeader
         title="Embedding & chunk configuration"
-        description="Active RAG pipeline configuration: embedding model, chunking filters, and corpus processing totals."
+        description="Effective RAG pipeline configuration: embedding model, chunking policy, retrieval settings, and corpus processing totals."
       />
       <EmbeddingChunkConfig />
     </>

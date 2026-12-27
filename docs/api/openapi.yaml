@@ -372,10 +372,10 @@ paths:
     get:
       tags: [admin]
       operationId: getAdminConfig
-      summary: Active RAG pipeline configuration (read-only, no secrets)
+      summary: Effective RAG pipeline configuration (read-only, no secrets)
       responses:
         "200":
-          description: Active configuration
+          description: Effective read-only configuration
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ConfigSummary" }
@@ -784,6 +784,79 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Feedback" }
         "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/v1/public/uat/identity:
+    get:
+      tags: [public]
+      security: [{ PublicSession: [] }]
+      operationId: getUatIdentity
+      summary: Get current UAT participant identity
+      responses:
+        "200":
+          description: Identity or null
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - { $ref: "#/components/schemas/UatIdentity" }
+                  - { type: "null" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [public]
+      security: [{ PublicSession: [] }]
+      operationId: registerUatIdentity
+      summary: Register UAT participant identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UatIdentityWrite" }
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UatIdentity" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/public/uat/feedback:
+    post:
+      tags: [public]
+      security: [{ PublicSession: [] }]
+      operationId: recordUatFeedback
+      summary: Record UAT verdict on a public answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UatFeedbackWrite" }
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UatTurn" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/admin/uat/participants:
+    get:
+      tags: [admin]
+      security: [{ CookieAuth: [] }]
+      operationId: listUatParticipants
+      summary: List UAT participants with their transcripts and feedback
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Participants
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UatParticipantsPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/v1/api-clients:
     get:
@@ -1263,14 +1336,23 @@ components:
         citations: { type: integer, minimum: 0 }
     ConfigSummary:
       type: object
-      required: [embedding_model, embedding_dim, chunk_size_chars, chunk_overlap_chars, retrieval_top_k, retrieval_min_score, llm_provider, llm_model]
+      required: [embedding_model, embedding_dim, chunking_strategy, chunk_size_chars, chunk_overlap_chars, chunk_separators, retrieval_top_k, retrieval_min_score, keyword_search_enabled, rerank_enabled, llm_provider, llm_model]
       properties:
         embedding_model: { type: string }
         embedding_dim: { type: integer }
+        chunking_strategy:
+          type: string
+          description: Implemented chunking algorithm identifier (currently recursive_character).
         chunk_size_chars: { type: integer }
         chunk_overlap_chars: { type: integer }
+        chunk_separators:
+          type: array
+          description: Ordered separators used by recursive splitting before hard character fallback.
+          items: { type: string }
         retrieval_top_k: { type: integer }
         retrieval_min_score: { type: number }
+        keyword_search_enabled: { type: boolean }
+        rerank_enabled: { type: boolean }
         llm_provider: { type: string }
         llm_model: { type: string }
     ChatSummary:
@@ -1415,6 +1497,73 @@ components:
         total: { type: integer, minimum: 0 }
         limit: { type: integer }
         offset: { type: integer }
+
+    UatIdentity:
+      type: object
+      required: [name, contact, registered_at]
+      properties:
+        name: { type: string }
+        contact: { type: string }
+        registered_at: { type: string, format: date-time }
+
+    UatIdentityWrite:
+      type: object
+      required: [name, contact]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        contact: { type: string, minLength: 1, maxLength: 200 }
+
+    UatFeedbackWrite:
+      type: object
+      required: [message_ref, verdict]
+      properties:
+        message_ref: { type: string, minLength: 1, maxLength: 64 }
+        verdict: { type: string, enum: [approved, disapproved] }
+        comment: { type: [string, "null"], maxLength: 2000 }
+
+    UatTurn:
+      type: object
+      required: [id, message_ref, question, answer, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        message_ref: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        verdict: { type: [string, "null"], enum: [approved, disapproved, null] }
+        comment: { type: [string, "null"] }
+        confidence: { type: [string, "null"] }
+        evidence_level: { type: [string, "null"] }
+        sources:
+          type: [array, "null"]
+          items: { type: object, additionalProperties: true }
+        execution_trace:
+          type: [object, "null"]
+          additionalProperties: true
+        created_at: { type: string, format: date-time }
+        feedback_at: { type: [string, "null"], format: date-time }
+
+    UatParticipant:
+      type: object
+      required: [name, contact, question_count, feedback_count, approved_count, disapproved_count, turns]
+      properties:
+        name: { type: string }
+        contact: { type: string }
+        question_count: { type: integer, minimum: 0 }
+        feedback_count: { type: integer, minimum: 0 }
+        approved_count: { type: integer, minimum: 0 }
+        disapproved_count: { type: integer, minimum: 0 }
+        turns:
+          type: array
+          items: { $ref: "#/components/schemas/UatTurn" }
+
+    UatParticipantsPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/UatParticipant" } }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
     UserPage:
       type: object
       required: [items, total, limit, offset]
@@ -1517,6 +1666,7 @@ components:
         question: { type: string, minLength: 1 }
         conversation_id: { type: [string, "null"], format: uuid }
         history: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        message_ref: { type: [string, "null"], minLength: 1, maxLength: 64 }
     TokenEvent:
       type: object
       required: [type, delta]
@@ -1560,6 +1710,9 @@ components:
       required: [expires_at]
       properties:
         expires_at: { type: string, format: date-time }
+        uat_name: { type: [string, "null"] }
+        uat_contact: { type: [string, "null"] }
+        uat_registered: { type: boolean, default: false }
     ApiClient:
       type: object
       required: [id, name, kb_ids, created_at]

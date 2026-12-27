@@ -69,10 +69,15 @@ class RagQueryRequest(BaseModel):
     question: str = Field(min_length=1)
     conversation_id: uuid.UUID | None = None
     history: list[MessageRead] | None = None
+    # Temporary UAT correlation id so public answers and feedback share one ref.
+    message_ref: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class PublicSessionRead(BaseModel):
     expires_at: datetime
+    uat_name: str | None = None
+    uat_contact: str | None = None
+    uat_registered: bool = False
 
 
 class ApiClientWrite(BaseModel):

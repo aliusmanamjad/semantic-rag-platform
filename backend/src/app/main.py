@@ -43,7 +43,7 @@ def create_app(
             extra={"trust_proxy_headers": True},
         )
     app = FastAPI(
-        title="Semantic RAG Platform API",
+        title="LDA_CHATBOT API",
         version="0.1.0",
         docs_url="/docs" if resolved.app_env == "development" else None,
         lifespan=lifespan,

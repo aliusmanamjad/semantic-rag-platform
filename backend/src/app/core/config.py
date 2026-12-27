@@ -167,6 +167,8 @@ class Settings(BaseSettings):
     rag_citation_support_threshold: float = Field(default=0.3, ge=0, le=1)
     # Multi-step critique & revision: draft, re-check against the evidence, revise.
     rag_critique_enabled: bool = False
+    # Temporary UAT/presentation: bounded self-review loop (1 draft + up to N revisions).
+    rag_review_max_loops: int = Field(default=1, ge=1, le=3)
     chat_default_title: str = Field(default="New chat", min_length=1)
     chat_title_max_chars: int = Field(default=60, gt=0)
     chat_max_question_chars: int = Field(default=8_000, gt=0)
@@ -340,6 +342,7 @@ class Settings(BaseSettings):
             citation_support_threshold=self.rag_citation_support_threshold,
             critique_enabled=self.rag_critique_enabled,
             critique_prompt=load_prompt(f"revise-{version}.txt"),
+            review_max_loops=self.rag_review_max_loops,
         )
 
     @property

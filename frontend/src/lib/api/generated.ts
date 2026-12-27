@@ -406,7 +406,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active RAG pipeline configuration (read-only, no secrets) */
+        /** Effective RAG pipeline configuration (read-only, no secrets) */
         get: operations["getAdminConfig"];
         put?: never;
         post?: never;
@@ -1108,10 +1108,16 @@ export interface components {
         ConfigSummary: {
             embedding_model: string;
             embedding_dim: number;
+            /** @description Implemented chunking algorithm identifier (currently recursive_character). */
+            chunking_strategy: string;
             chunk_size_chars: number;
             chunk_overlap_chars: number;
+            /** @description Ordered separators used by recursive splitting before hard character fallback. */
+            chunk_separators: string[];
             retrieval_top_k: number;
             retrieval_min_score: number;
+            keyword_search_enabled: boolean;
+            rerank_enabled: boolean;
             llm_provider: string;
             llm_model: string;
         };
@@ -2182,7 +2188,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active configuration */
+            /** @description Effective read-only configuration */
             200: {
                 headers: {
                     [name: string]: unknown;

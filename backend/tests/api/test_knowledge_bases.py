@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import uuid
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.db.enums import KBAccessLevel
+from app.db.enums import DocumentStatus, KBAccessLevel
 from app.db.models.auth import User
-from app.db.models.catalog import KnowledgeBase
+from app.db.models.catalog import Document, DocumentVersion, KnowledgeBase
+from app.db.models.rag import Chunk, ChunkEmbedding
 
 
 def test_kb_crud_requires_admin(
@@ -77,3 +80,65 @@ def test_kb_visibility_is_filtered_in_sql(
     sign_in(admin_user.email)
     all_items = client.get("/api/v1/knowledge-bases")
     assert {item["name"] for item in all_items.json()} == {"Private", "Shared", "Open"}
+
+
+def test_deleting_kb_deletes_its_embeddings_only(
+    api: tuple[FastAPI, TestClient],
+    admin_user: User,
+    sign_in,
+) -> None:
+    """Deleting a KB cascades through documents, versions, chunks and pgvector embeddings."""
+    app, client = api
+    sign_in(admin_user.email)
+    deleted_kb = client.post(
+        "/api/v1/knowledge-bases", json={"name": "Retired", "access_level": "private"}
+    ).json()["id"]
+    kept_kb = client.post(
+        "/api/v1/knowledge-bases", json={"name": "Retained", "access_level": "private"}
+    ).json()["id"]
+
+    def _seed(kb_id: str, text: str) -> None:
+        with app.state.session_factory() as session:
+            doc = Document(
+                kb_id=uuid.UUID(kb_id),
+                title="Fixture",
+                filename="fixture.pdf",
+                status=DocumentStatus.INDEXED,
+            )
+            session.add(doc)
+            session.flush()
+            version = DocumentVersion(
+                document_id=doc.id,
+                version_no=1,
+                status=DocumentStatus.INDEXED,
+                sha256="0" * 64,
+                file_path="fixture.pdf",
+            )
+            session.add(version)
+            session.flush()
+            doc.active_version_id = version.id
+            chunk = Chunk(version_id=version.id, seq=0, text=text, page_start=1, page_end=1)
+            session.add(chunk)
+            session.flush()
+            session.add(
+                ChunkEmbedding(chunk_id=chunk.id, model_id="fixture", embedding=[0.1] * 384)
+            )
+            session.commit()
+
+    _seed(deleted_kb, "retired content")
+    _seed(kept_kb, "retained content")
+
+    assert client.delete(f"/api/v1/knowledge-bases/{deleted_kb}").status_code == 204
+
+    with app.state.session_factory() as session:
+
+        def count(model: object) -> int:
+            return int(session.scalar(select(func.count()).select_from(model)) or 0)
+
+        assert count(Document) == 1
+        assert count(DocumentVersion) == 1
+        assert count(Chunk) == 1
+        assert count(ChunkEmbedding) == 1
+        remaining_chunk = session.scalar(select(Chunk))
+        assert remaining_chunk is not None
+        assert remaining_chunk.text == "retained content"

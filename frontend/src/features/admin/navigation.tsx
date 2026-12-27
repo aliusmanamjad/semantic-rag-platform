@@ -76,6 +76,11 @@ export const adminSections: SidebarSection[] = [
         label: "LLM models",
         icon: <Brain className="size-4" aria-hidden="true" />,
       },
+      {
+        href: "/admin/uat-feedback",
+        label: "UAT feedback",
+        icon: <MessageSquare className="size-4" aria-hidden="true" />,
+      },
     ],
   },
 ];

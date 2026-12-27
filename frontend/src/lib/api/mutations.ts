@@ -1,4 +1,5 @@
 import { apiFetch, apiPath, withQuery } from "./client";
+import type { ApiRequestPath } from "./client";
 import {
   apiClientWithKeySchema,
   conversationSchema,
@@ -7,11 +8,9 @@ import {
   userSchema,
 } from "./schemas";
 import { streamSse } from "./stream";
-import type { ConfigPatchValues } from "@/features/admin/schemas";
 import type {
   ApiClientWithKey,
   ApiClientWrite,
-  ConfigSummary,
   Conversation,
   ConversationWrite,
   Document,
@@ -34,6 +33,10 @@ import type {
   UserKbAccessWrite,
   UserPatch,
   WebIngestResult,
+  UatFeedbackWrite,
+  UatIdentity,
+  UatIdentityWrite,
+  UatTurn,
 } from "./types";
 
 export function createConversation(title?: string): Promise<Conversation> {
@@ -179,6 +182,18 @@ export function recordPublicFeedback(body: FeedbackWrite): Promise<Feedback> {
   return apiFetch("/api/v1/public/feedback", { method: "POST", body });
 }
 
+export function getUatIdentity(): Promise<UatIdentity | null> {
+  return apiFetch("/api/v1/public/uat/identity" as ApiRequestPath);
+}
+
+export function registerUatIdentity(body: UatIdentityWrite): Promise<UatIdentity> {
+  return apiFetch("/api/v1/public/uat/identity" as ApiRequestPath, { method: "POST", body });
+}
+
+export function recordUatFeedback(body: UatFeedbackWrite): Promise<UatTurn> {
+  return apiFetch("/api/v1/public/uat/feedback" as ApiRequestPath, { method: "POST", body });
+}
+
 export function ingestWebCaptures(kbId: string): Promise<WebIngestResult> {
   return apiFetch("/api/v1/documents/web-ingest", {
     method: "POST",
@@ -237,12 +252,5 @@ export function createApiClient(body: ApiClientWrite): Promise<ApiClientWithKey>
 export function revokeApiClient(id: string): Promise<void> {
   return apiFetch<void>(apiPath("/api/v1/api-clients/{client_id}", { client_id: id }), {
     method: "DELETE",
-  });
-}
-
-export function updateConfig(body: ConfigPatchValues): Promise<ConfigSummary> {
-  return apiFetch<ConfigSummary>("/api/v1/admin/config", {
-    method: "PATCH",
-    body,
   });
 }

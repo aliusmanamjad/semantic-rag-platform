@@ -3,8 +3,8 @@
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { recordFeedback, recordPublicFeedback } from "@/lib/api/mutations";
-import type { FeedbackWrite } from "@/lib/api/types";
+import { recordFeedback, recordUatFeedback } from "@/lib/api/mutations";
+import type { FeedbackWrite, UatFeedbackWrite } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -29,15 +29,15 @@ export function MessageFeedback({ mode, messageRef, question, answer }: Props) {
     if (verdict === null) return;
     setPending(true);
     setError(null);
-    const body: FeedbackWrite = {
-      message_ref: messageRef,
-      question,
-      answer,
-      verdict,
-      comment: comment.trim() === "" ? null : comment.trim(),
-    };
+    const trimmed = comment.trim() === "" ? null : comment.trim();
     try {
-      await (mode === "public" ? recordPublicFeedback : recordFeedback)(body);
+      if (mode === "public") {
+        const body: UatFeedbackWrite = { message_ref: messageRef, verdict, comment: trimmed };
+        await recordUatFeedback(body);
+      } else {
+        const body: FeedbackWrite = { message_ref: messageRef, question, answer, verdict, comment: trimmed };
+        await recordFeedback(body);
+      }
       setSaved(true);
     } catch {
       setError("Feedback could not be saved. Please try again.");

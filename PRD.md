@@ -38,6 +38,8 @@ Enforced in the backend on every route (NFR-SEC-01). Reviewers share the admin r
 
 **KB navigation note (2026-12-25):** clicking a knowledge-base name or document count on `/admin/knowledge-bases` opens `/admin/documents?kb_id=<id>` with the document-library KB filter preselected, showing that knowledge base's documents (D-081).
 
+**Effective configuration display note (2026-12-25):** `/admin/embedding-chunk-config` is read-only and reports the effective pipeline configuration actually applied by indexing and retrieval from environment-backed `Settings`: the implemented `recursive_character` chunking strategy, chunk size/overlap, ordered separators, embedding model/dimension, retrieval top-K/min score, keyword-search and rerank flags, and LLM provider/model. There are no edit controls and no runtime config override path; `GET /api/v1/admin/config` backs the display and `PATCH /api/v1/admin/config` is removed (D-083). Admin-editable configuration proposals FR-CFG-01/FR-CFG-02 remain proposed and unapproved; the legacy `config_overrides` table is retained unused pending a migration decision.
+
 ## 7. Non-functional requirements
 | ID | Requirement | Pri |
 |---|---|---|

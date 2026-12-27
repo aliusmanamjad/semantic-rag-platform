@@ -38,6 +38,7 @@ from app.services.public_chat import PublicChatStore
 from app.services.public_sessions import PublicSessionService
 from app.services.reranker_provider import CrossEncoderReranker
 from app.services.retrieval import RetrievalService
+from app.services.uat import UatService
 from app.services.web_captures import WebCaptureService
 from app.services.web_ingest import WebCorpusIngestor
 from rag.domain.errors import ForbiddenError, UnauthorizedError
@@ -362,6 +363,12 @@ def faq_service_dependency(request: Request, session: SessionDep) -> FaqService:
 
 def feedback_service_dependency(session: SessionDep) -> FeedbackService:
     return FeedbackService(session)
+
+
+def uat_service_dependency(
+    factory: Annotated[sessionmaker[Session], Depends(session_factory_dependency)],
+) -> UatService:
+    return UatService(factory)
 
 
 def llm_registry_service_dependency(session: SessionDep) -> LlmRegistryService:

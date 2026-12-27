@@ -26,13 +26,11 @@ from app.db.models.catalog import (
     ProcessingJob,
 )
 from app.db.models.chat import Conversation, Message
-from app.db.models.config import ConfigOverride
 from app.db.models.rag import Chunk, ChunkEmbedding, DuplicateCandidate
 from app.schemas.admin import (
     AdminStats,
     AuditLogPage,
     AuditLogRead,
-    ConfigPatch,
     ConfigSummary,
     QueriedDocument,
     UserKbAccessRead,
@@ -154,85 +152,26 @@ class AdminService:
             recent_activity=[AuditLogRead.model_validate(row) for row in recent],
         )
 
-    # Runtime-overridable configuration keys. Everything else (embedding model,
-    # dimension, LLM, etc.) is read straight from environment-backed settings.
-    _OVERRIDABLE_KEYS = ("chunk_size_chars", "chunk_overlap_chars", "retrieval_top_k")
-
-    def config_overrides(self) -> dict[str, str]:
-        """Return all persisted config overrides keyed by setting name."""
-        rows = self._session.scalars(select(ConfigOverride)).all()
-        return {row.key: row.value for row in rows}
-
-    def _resolved_int(self, key: str, env_value: int) -> int:
-        overrides = self.config_overrides()
-        raw = overrides.get(key)
-        if raw is None:
-            return env_value
-        try:
-            return int(raw)
-        except (TypeError, ValueError):
-            return env_value
+    # Identifier for the single framework-free splitter in rag.chunking.
+    _CHUNKING_STRATEGY = "recursive_character"
 
     def config_summary(self) -> ConfigSummary:
-        chunk_size = self._resolved_int("chunk_size_chars", self._settings.chunk_size_chars)
-        chunk_overlap = self._resolved_int(
-            "chunk_overlap_chars", self._settings.chunk_overlap_chars
-        )
-        retrieval_top_k = self._resolved_int("retrieval_top_k", self._settings.retrieval_top_k)
+        """Report the effective environment-backed values the pipeline actually applies."""
+        chunk = self._settings.chunk_config
         return ConfigSummary(
             embedding_model=self._settings.embedding_model,
             embedding_dim=self._settings.embedding_dim,
-            chunk_size_chars=chunk_size,
-            chunk_overlap_chars=chunk_overlap,
-            retrieval_top_k=retrieval_top_k,
+            chunking_strategy=self._CHUNKING_STRATEGY,
+            chunk_size_chars=chunk.size,
+            chunk_overlap_chars=chunk.overlap,
+            chunk_separators=list(chunk.separators),
+            retrieval_top_k=self._settings.retrieval_top_k,
             retrieval_min_score=self._settings.retrieval_min_score,
+            keyword_search_enabled=self._settings.keyword_search_enabled,
+            rerank_enabled=self._settings.rerank_enabled,
             llm_provider=self._settings.llm_provider,
             llm_model=self._settings.llm_model,
         )
-
-    def update_config_overrides(self, patch: ConfigPatch, actor_id: uuid.UUID) -> ConfigSummary:
-        """Persist admin configuration overrides and return the resolved summary."""
-
-        def resolved(key: str, env_value: int) -> int:
-            return self._resolved_int(key, env_value)
-
-        next_size = (
-            patch.chunk_size_chars
-            if patch.chunk_size_chars is not None
-            else resolved("chunk_size_chars", self._settings.chunk_size_chars)
-        )
-        next_overlap = (
-            patch.chunk_overlap_chars
-            if patch.chunk_overlap_chars is not None
-            else resolved("chunk_overlap_chars", self._settings.chunk_overlap_chars)
-        )
-        if next_overlap >= next_size:
-            raise ValidationError("chunk_overlap_chars must be smaller than chunk_size_chars")
-
-        updates: dict[str, str] = {}
-        if patch.chunk_size_chars is not None:
-            updates["chunk_size_chars"] = str(patch.chunk_size_chars)
-        if patch.chunk_overlap_chars is not None:
-            updates["chunk_overlap_chars"] = str(patch.chunk_overlap_chars)
-        if patch.retrieval_top_k is not None:
-            updates["retrieval_top_k"] = str(patch.retrieval_top_k)
-
-        for key, value in updates.items():
-            existing = self._session.get(ConfigOverride, key)
-            if existing is None:
-                existing = ConfigOverride(key=key, updated_by=actor_id)
-                self._session.add(existing)
-            existing.value = value
-            existing.updated_by = actor_id
-
-        self._audit.record(
-            "CONFIG_UPDATED",
-            target_type="config",
-            actor_user_id=actor_id,
-            metadata=updates,
-        )
-        self._session.commit()
-        return self.config_summary()
 
     def users(self, limit: int, offset: int) -> UserPage:
         total = self._count(select(User.id))

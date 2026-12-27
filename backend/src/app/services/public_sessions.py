@@ -32,7 +32,7 @@ class PublicSessionService:
         )
         self._session.add(record)
         self._session.commit()
-        return token, PublicSessionRead(expires_at=record.expires_at)
+        return token, _read(record)
 
     def resume(self, token: str | None) -> PublicSessionRead | None:
         """Return the live session behind an existing cookie, if any."""
@@ -44,7 +44,7 @@ class PublicSessionService:
                 PublicSession.expires_at > datetime.now(UTC),
             )
         )
-        return None if record is None else PublicSessionRead(expires_at=record.expires_at)
+        return None if record is None else _read(record)
 
     @staticmethod
     def authenticate(factory: sessionmaker[Session], token: str | None) -> PublicSession:
@@ -63,6 +63,15 @@ class PublicSessionService:
                 raise UnauthorizedError("The public session is invalid.")
             session.expunge(record)
             return record
+
+
+def _read(record: PublicSession) -> PublicSessionRead:
+    return PublicSessionRead(
+        expires_at=record.expires_at,
+        uat_name=record.uat_name,
+        uat_contact=record.uat_contact,
+        uat_registered=bool(record.uat_name and record.uat_contact),
+    )
 
 
 __all__ = ["PublicSessionService"]

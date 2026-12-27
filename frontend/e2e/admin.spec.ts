@@ -25,6 +25,16 @@ test("mock admin dashboard shows API-reported stats", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
 });
 
+test("mock chunk configuration page is informational only", async ({ page }) => {
+  test.skip(!mocking, "requires mock API fixtures");
+  await signIn(page);
+  await page.goto("/admin/embedding-chunk-config");
+  await expect(page.getByRole("heading", { name: "Chunking policy" })).toBeVisible();
+  await expect(page.getByText("Recursive character splitting (page-aware)")).toBeVisible();
+  await expect(page.getByRole("button", { name: /save configuration/i })).toHaveCount(0);
+  await expect(page.getByRole("spinbutton")).toHaveCount(0);
+});
+
 test("mock knowledge base CRUD updates the table", async ({ page }) => {
   test.skip(!mocking, "requires mock API fixtures");
   await signIn(page);

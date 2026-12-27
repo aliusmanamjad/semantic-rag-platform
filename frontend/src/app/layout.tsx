@@ -4,8 +4,8 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Semantic RAG Platform",
-  description: "Grounded, cited answers from your PDF knowledge bases.",
+  title: "LDA_CHATBOT",
+  description: "LDA Chatbot - grounded, cited answers from your knowledge base.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

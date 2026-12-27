@@ -1,4 +1,5 @@
 import { apiFetch, apiPath, withQuery } from "./client";
+import type { ApiRequestPath } from "./client";
 import { queryKeys, type QueryFilters } from "./query-keys";
 import {
   apiClientListSchema,
@@ -38,6 +39,8 @@ import type {
   UserKbAccess,
   UserPage,
   WebCaptureSummary,
+  UatIdentity,
+  UatParticipantsPage,
 } from "./types";
 
 export const apiQueries = {
@@ -140,6 +143,18 @@ export const apiQueries = {
   faqs: () => ({
     queryKey: queryKeys.faqs,
     queryFn: () => apiFetch<Faq[]>("/api/v1/public/faqs"),
+  }),
+  uatIdentity: () => ({
+    queryKey: ["uat", "identity"] as const,
+    queryFn: () => apiFetch<UatIdentity | null>("/api/v1/public/uat/identity" as ApiRequestPath),
+  }),
+  uatParticipants: (params: { limit?: number; offset?: number } = {}) => ({
+    queryKey: ["admin", "uat-participants", params] as const,
+    queryFn: () =>
+      apiFetch<UatParticipantsPage>(withQuery("/api/v1/admin/uat/participants" as ApiRequestPath, {
+        limit: params.limit ?? 50,
+        offset: params.offset ?? 0,
+      })),
   }),
   auditLogs: (filters: QueryFilters = {}) => ({
     queryKey: queryKeys.auditLogs(filters),
