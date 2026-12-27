@@ -3,9 +3,9 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "semantic-rag-backend"
+name = "lda-chatbot-backend"
 version = "0.1.0"
-description = "FastAPI service and framework-free RAG engine for the Semantic RAG Platform"
+description = "FastAPI service and framework-free RAG engine for LDA_CHATBOT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi>=0.115,<1",

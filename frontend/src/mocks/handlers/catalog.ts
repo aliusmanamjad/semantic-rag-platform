@@ -4,6 +4,7 @@ import {
   mockAdminStats,
   mockApiClients,
   mockAuditLogs,
+  mockConfig,
   mockConversations,
   mockDocumentDetail,
   mockDocuments,
@@ -382,6 +383,7 @@ export const catalogHandlers = [
     recordAudit("DUPLICATE_DECISION", candidate.id);
     return HttpResponse.json(candidate);
   }),
+  http.get("/api/v1/admin/config", () => HttpResponse.json(mockConfig)),
   http.get("/api/v1/admin/stats", () => HttpResponse.json(currentStats())),
   http.get("/api/v1/admin/chats", () => {
     const items = mockConversations.map((conversation) => ({

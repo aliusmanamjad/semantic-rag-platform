@@ -45,9 +45,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </span>
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary-foreground">
-                Semantic RAG
+                LDA
               </p>
-              <p className="text-lg font-semibold tracking-tight">Platform</p>
+              <p className="text-lg font-semibold tracking-tight">CHATBOT</p>
             </div>
           </div>
           <h2 className="mt-14 max-w-md text-4xl font-semibold leading-tight tracking-tight">
@@ -77,7 +77,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen flex-col">
         <header className="flex h-16 items-center justify-between gap-4 px-6">
           <span className="text-sm font-semibold tracking-tight lg:hidden">
-            Semantic RAG Platform
+            LDA_CHATBOT
           </span>
           <span className="hidden text-sm text-muted-foreground lg:block">
             Secure workspace access

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import bindparam, delete, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
@@ -15,6 +15,38 @@ from app.db.models.rag import Chunk, ChunkEmbedding
 from rag.domain.embedding import EmbeddableChunk, EmbeddedChunk
 from rag.domain.errors import ProcessingError
 from rag.domain.retrieval import RetrievalCandidate, RetrievalConfig, RetrievalRequest
+
+# Lexical channel: Postgres full-text ranking over the generated tsvector,
+# with the same role/KB/version filters as the dense query (pre-retrieval RBAC).
+# `plainto_tsquery` ANDs every term, which makes one unknown word (a typo such
+# as `paragola` for `pergola`) discard the whole question. Its text form is a
+# fully sanitized lexeme list, so swapping `&` for `|` yields OR semantics
+# without ever interpolating raw user input into the tsquery.
+_KEYWORD_SQL = text(
+    """
+    WITH q AS (
+        SELECT replace(
+            plainto_tsquery('english', :question)::text, ' & ', ' | '
+        )::tsquery AS tsq
+    )
+    SELECT c.id AS chunk_id, d.id AS document_id, v.id AS version_id,
+           d.title AS document_name, c.page_start AS page, c.text,
+           ts_rank_cd(c.search_vector, q.tsq) AS score,
+           d.kb_id AS kb_id
+    FROM chunks c
+    JOIN document_versions v ON v.id = c.version_id
+    JOIN documents d ON d.id = v.document_id
+    CROSS JOIN q
+    WHERE v.status = 'INDEXED' AND d.archived_at IS NULL
+      AND d.active_version_id = v.id
+      AND d.kb_id IN :allowed
+      AND (CAST(:kb_id AS uuid) IS NULL OR d.kb_id = CAST(:kb_id AS uuid))
+      AND (CAST(:document_id AS uuid) IS NULL OR d.id = CAST(:document_id AS uuid))
+      AND c.search_vector @@ q.tsq
+    ORDER BY score DESC, c.id ASC
+    LIMIT :limit
+    """
+).bindparams(bindparam("allowed", expanding=True))
 
 
 def load_embeddable_chunks(
@@ -102,6 +134,42 @@ class PgVectorStore:
                         )
                     )
         return len(chunk_ids) - len(existing)
+
+    def search_keyword(
+        self,
+        question: str,
+        request: RetrievalRequest,
+        config: RetrievalConfig,
+    ) -> tuple[RetrievalCandidate, ...]:
+        """Return full-text candidates with the same SQL access filter as search."""
+        if not request.allowed_kb_ids:
+            return ()
+        if request.kb_id is not None and request.kb_id not in request.allowed_kb_ids:
+            return ()
+        with self._factory() as session:
+            rows = session.execute(
+                _KEYWORD_SQL,
+                {
+                    "question": question,
+                    "allowed": list(request.allowed_kb_ids),
+                    "kb_id": request.kb_id,
+                    "document_id": request.document_id,
+                    "limit": config.top_k,
+                },
+            ).all()
+        return tuple(
+            RetrievalCandidate(
+                chunk_id=row.chunk_id,
+                document_id=row.document_id,
+                version_id=row.version_id,
+                document_name=row.document_name,
+                page=row.page,
+                text=row.text,
+                score=float(row.score),
+                kb_id=row.kb_id,
+            )
+            for row in rows
+        )
 
     def search(
         self,

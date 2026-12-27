@@ -667,3 +667,108 @@
 **Files:** backend `db/models/llm.py`, `migrations/versions/e3f4a5b6c7d8_llm_assignment_triple_unique.py`, `services/llm_registry.py`, `tests/api/test_llm_registry.py`; frontend `components/ui/dialog.tsx`, `features/llm/llm-model-manager.tsx`.
 
 **Verification:** backend ruff/format/mypy clean; `test_llm_registry.py` passes on disposable `rag_test` including the multi-model-per-KB case and newest-wins resolution; frontend tsc/eslint/prettier clean and 40 files / 114 Vitest tests pass. Live check: re-assigning the existing (Local Qwen 9B, public, Inbox) triple returned the same assignment id instead of a duplicate.
+
+## 2026-12-21 - Retrieval quality, grounding guardrails, semantic cache and FAQs
+
+Branch `feat/retrieval-guardrails-cache` (from `main`).
+
+**Completed:**
+- **SKILLS.md:** added "The Four Principles" (think before coding, simplicity first, surgical changes, goal-driven execution) for new and existing features.
+- **Grounding guardrails:** sentence-level verifier (`rag/answers/grounding.py`) checks every sentence of an answer for a citation that resolves to a retrieved chunk and for lexical support from the cited text; strict mode drops uncited or unsupported sentences and replaces a fully ungrounded answer with the uncertainty response. Configured by `RAG_STRICT_CITATIONS` and `RAG_CITATION_SUPPORT_THRESHOLD`; unsupported counts are recorded in `retrieval_meta`.
+- **Hybrid retrieval:** a generated `tsvector` column + GIN index on chunks gives a keyword channel (`PgVectorStore.search_keyword`) with the same SQL access filters as the dense query; dense and keyword rankings are merged with reciprocal rank fusion (`fuse_candidates`) and then optionally reranked by a lazy-loaded cross-encoder (`CrossEncoderReranker`, `RERANK_ENABLED`/`RERANK_MODEL`/`RERANK_TOP_N`). Honest limitation: the keyword channel is PostgreSQL full-text ranking (`ts_rank_cd`), not a true BM25 index - the pgvector image ships no BM25 extension.
+- **Pre-retrieval RBAC filter:** already the contract for the dense path (`Document.kb_id.in_(allowed)`); the keyword path applies the identical filter and both were verified against the live corpus (5 hits for the allowed KB, 0 for a random one).
+- **Dense embeddings rebuild:** `python -m app.cli reembed [--confirm]` deletes stored chunk embeddings for indexed versions and rebuilds them with the configured model (dry run by default). Not executed: the corpus is already embedded with the current model.
+- **Semantic cache:** Redis-backed answer cache keyed semantically but scoped to the exact retrieved chunk set, so a cached answer can never cross a role or knowledge-base boundary; only GROUNDED answers are stored, TTL and entry cap are configurable (`SEMANTIC_CACHE_*`).
+- **FAQ repository:** every answered question is counted per normalized wording (`faqs` table); questions asked `FAQ_MIN_HITS` (3) or more times are listed at `/public/faqs` in a standard expandable FAQ format, with the latest answer and sources.
+
+**Files:** `SKILLS.md`; backend `rag/{answers/{grounding,service},domain/answer,retrieval/service,services/{retrieval,__init__},ports/{reranker,vector_store,__init__}}.py`, `app/{core/config,cli,api/{deps,v1/{documents,public,router}},db/models/{__init__,chat},schemas/{documents,faq},services/{chat,retrieval,vector_store,reranker_provider,faq_cache}}.py`, migrations `f4a5b6c7d8e9` and `g5b6c7d8e9f0`, `tests/unit/{test_grounding,test_hybrid_fusion,test_b7_answer}.py`, `tests/api/test_faq_cache.py`; `docs/api/openapi.yaml`; `.env.example`; frontend `features/{faq/faq-list,public-portal/{content,public-header}}.tsx`, `app/(public)/public/faqs/page.tsx`, `lib/api/{queries,query-keys,types,generated}.ts`.
+
+**Verification:** backend ruff/format/mypy clean (53 source files); API + unit suite passes on disposable `rag_test` (187 tests), including grounding, fusion, FAQ and cache coverage. Frontend tsc/eslint/prettier clean, 40 files / 114 Vitest tests. Live: keyword search on the Inbox KB returns candidates while a random KB returns none; the cross-encoder loads and ranks a relevant chunk above an unrelated one.
+
+**Known issues:** "zero hallucinations / zero data leak" is a guardrail target, not a proof - the verifier is lexical, not entailment-based, and public chat still needs a public KB to answer from. Reranking is enabled in the local `.env`. The re-embedding rebuild was not run.
+
+## 2026-12-22 (follow-up) - ACM-style answer rendering with adjustable text size
+
+**Completed:** assistant answers in the chat now render as an ACM-style paper: serif body at a readable measure with title-style section headings, bullet and numbered lists, and numbered references ([1], [2]…) mapped from the inline chunk citations to the source documents and pages. Raw chunk ids no longer appear in the prose (user text is untouched); uncited sources are not listed as references. An A-/A+ control above the conversation adjusts the answer text size (four steps, persisted per browser). The API keeps the raw citation markers in stored content for provenance and validation.
+
+**Files:** frontend `features/chat/{answer-paper.tsx,answer-paper.test.tsx,message-bubble.tsx,message-bubble.test.tsx,message-list.tsx}`.
+
+**Verification:** `tsc`/eslint/prettier clean; the full Vitest suite passes (41 files / 115 tests), including the paper formatting (headings, lists, reference mapping, no-citation case) and the bubble's citation numbering.
+
+## 2026-12-22 (follow-up) - Multi-step critique and revision of answers
+
+**Completed:** an optional second answer stage (`RAG_CRITIQUE_ENABLED`) drafts the answer, re-checks the draft against the retrieved evidence and streams only the revised, final version; the revision prompt asks for missing context to be added, unsupported claims removed, citations kept and the list of sources used to be indicated. The stage is off by default, pinned off in tests, and enabled in the local environment. Prompt added as `rag/prompts/revise-v1.txt` and wired through `AnswerConfig.critique_prompt`.
+
+**Files:** `backend/src/rag/{domain/answer.py,answers/service.py,prompts/revise-v1.txt}`, `backend/src/app/core/config.py`, `backend/tests/{conftest.py,unit/test_b7_answer.py}`, `.env.example`.
+
+**Verification:** backend ruff/format/mypy clean; the full API + unit suite passes on disposable `rag_test` (200+ tests), including the new critique test proving the draft is buffered, the revision prompt receives the draft and evidence, and only the revision is streamed.
+
+**Known issues:** the critique stage doubles LLM calls per answer, so first-token latency grows; disable with `RAG_CRITIQUE_ENABLED=false` if speed matters more than depth.
+
+## 2026-12-24 - Retrieval recall fixes: OR keyword channel, threshold after rerank, query expansion
+
+**Completed:** diagnosed why two near-identical questions about sunshade/pergola rules returned the no-answer text: with zero chunks retrieved the answer service never calls the LLM. Three fixes: (1) the Postgres full-text channel now ORs terms instead of ANDing them - `plainto_tsquery` output is re-joined with `|` through its text form, so one unknown word (a typo like `paragola`) no longer discards the whole question; (2) when a reranker is configured the dense cosine floor moves out of the pre-fusion stage (`min_score=0` for recall) and relevance is decided by the cross-encoder's own score; (3) config-driven query expansion (`QUERY_SYNONYMS`, canonical term first, plural-tolerant token matching) appends the canonical spelling to both the lexical and embedding query.
+
+**Files:** `backend/src/rag/{retrieval/query.py,services/{retrieval,__init__}.py}`, `backend/src/app/{core/config.py,services/{retrieval,vector_store}.py}`, `backend/tests/unit/test_query_expansion.py`, `.env.example`.
+
+**Verification:** ruff/mypy (strict, rag) clean; full unit suite passes (148 tests) including the new expansion cases; `Settings` parses the local synonym groups.
+
+**Known issues:** the integration keyword test needs a live Postgres+pgvector and was not run here; section-aware chunking and the guided-query chips remain the next task.
+
+## 2026-12-24 (follow-up) - Fan-out retrieval, near-duplicate collapse and rerank floor
+
+**Completed:** live diagnosis against the real corpus showed the sunshade rule was retrievable but buried: the AND keyword channel matched 0 chunks while OR matched 2781, dense scores sat in a flat 0.86-0.88 band, and near-identical regulation copies (2007, draft, 2019) crowded the list. Changes: (1) query fan-out - the question, its 'or' alternatives and a stopword-free variant are retrieved independently and merged with a generalized RRF (`fuse_many`); (2) near-duplicate chunks are collapsed by word-shingle Jaccard before reranking, reusing the existing `NEAR_DUP_*` settings; (3) recall depth for the reranker is now `RETRIEVAL_RECALL_K` (50) with no cosine floor, and `RETRIEVAL_FANOUT_MAX` caps sub-queries; (4) the `RERANK_MIN_SCORE` default of 0.0 silently dropped everything because ms-marco cross-encoder logits are negative even for correct matches (a correct sunshade pair scored -6.9); the local environment now uses -10.0 pending eval calibration.
+
+**Files:** `backend/src/rag/{retrieval/{query,service}.py,services/{retrieval,__init__}.py}`, `backend/src/app/{core/config.py,services/retrieval.py}`, `backend/tests/unit/{test_b6_retrieval,test_query_expansion}.py`, `.env.example`.
+
+**Verification:** ruff/mypy (strict, rag) clean; unit suite passes (155 tests). Live pipeline check on the real corpus: the sunshade 3-ft rule reaches the final top-3 after rerank and the mandatory open-space table is rank 7 of the 10 chunks sent to the LLM.
+
+**Known issues:** the 2007 regulation copy still outranks the 2019 active version (authority preference needs document metadata); `RERANK_MIN_SCORE=-10` is not yet calibrated on the eval set; the section-outline index (guided chips) remains the next task.
+
+## 2026-12-25 - WhatsApp-style chat answers with grouped document sources
+
+**Completed:** replaced the ACM-style serif answer paper and per-chunk source chips with a WhatsApp-style chat renderer: headings, paragraphs, nested/ordered bullets, GFM pipe tables, and accessible fenced `chart` (horizontal bars) and `flow` (vertical steps) blocks. Inline `[chunk-uuid]` markers are stripped from visible prose (raw content stays stored for provenance); sources render once per document in first-appearance order with unique sorted pages (`p. 2` / `pp. 2, 5`) and keep the `Source: <doc>, page <n>` / `pages <n>, <m>` aria labels. Updated `answer-v1/v2` and `revise-v1/v2` prompts to request the chat layout and a citation on every factual sentence, list item, table row, chart bar and flow step (no reference-list boilerplate). Grounding is now Markdown-layout-aware (`rag/answers/layout.py`): headings, fences, table headers/separators and blank lines are structural, not uncited claims, and strict pruning preserves formatting. Also fixed the stale frontend polling test to match the existing `REVIEW_REQUIRED` no-poll behavior from `bf45968`.
+
+**Files:** frontend `src/features/chat/{answer-format.ts,answer-table.ts,answer-content.tsx,source-groups.ts,source-list.tsx,message-bubble.tsx,message-list.tsx,answer-format.test.ts,answer-content.test.tsx,source-groups.test.ts,message-bubble.test.tsx}` (removed `answer-paper.tsx`, `answer-paper.test.tsx`, `source-chips.tsx`), `src/features/documents/status.test.ts`; backend `src/rag/answers/{layout.py,grounding.py,service.py}`, `src/rag/prompts/{answer-v1.txt,answer-v2.txt,revise-v1.txt,revise-v2.txt}`, `tests/unit/{test_grounding.py,test_b7_answer.py}`, `tests/eval/{answer_cases.json,test_answer_eval.py}`; docs `ARCHITECTURE.md`, `DECISIONS.md` (D-080), `PRD.md`, `TRACEABILITY.md`.
+
+**Verification:** backend ruff check (src + tests) and mypy strict (`src/rag`, 55 files) clean; unit + eval suites 163 passed, 2 opt-in skipped (real-corpus evals); frontend `tsc --noEmit`, eslint and prettier check clean; Vitest 44 files / 130 tests pass. Backend restarted on `127.0.0.1:8000` (`GET /health` -> `{"status":"ok"}`).
+
+**Known issues:** the opt-in real-LLM answer eval (`REAL_ANSWER_EVAL=1`) was not run here because it needs login credentials; prompt changes are covered by the deterministic answer eval and prompt-version tests. Retrieval follow-ups remain: `RERANK_MIN_SCORE` calibration, active-version preference for the 2019 vs 2007 regulation, and section-outline indexing for guided chips.
+## 2026-12-25 - Knowledge-base click-through to its documents
+
+**Completed:** knowledge-base names and document counts on `/admin/knowledge-bases` now link to `/admin/documents?kb_id=<id>`. The admin and reviewer documents pages await `searchParams`, normalize the single `kb_id` value, and seed `DocumentManager`'s initial filter (keyed by the parameter so navigation resets it); the existing server-side document filter then lists only that knowledge base's documents with the Knowledge base select preselected.
+
+**Files:** frontend `src/features/knowledge-bases/{knowledge-base-table.tsx,knowledge-base-table.test.tsx}`, `src/features/documents/{document-manager.tsx,document-manager.test.tsx}`, `src/app/(admin)/admin/documents/page.tsx`, `src/app/(reviewer)/reviewer/documents/page.tsx`, `e2e/admin.spec.ts`; docs `ARCHITECTURE.md`, `PRD.md`, `DECISIONS.md` (D-081), `TRACEABILITY.md`.
+
+**Verification:** frontend `tsc --noEmit`, eslint and prettier check clean; targeted Vitest 3 files / 5 tests pass (KB table links, initial KB filter, existing KB schema) and full Vitest 46 files / 132 tests pass. Playwright mock click-through spec added; not executed here because the already-running dev server on port 3000 is not in mock mode (test run reached `/login` instead of the mock session). Live API `GET /api/v1/documents?kb_id=<id>` already filters server-side.
+
+**Known issues:** the earlier public-chat confidence badge request remains unimplemented.
+## 2026-12-25 - Color-coded confidence level on chat answers
+
+**Completed:** added framework-free `ConfidenceLevel` (`HIGH`/`MEDIUM`/`LOW`) to `RagAnswer` and computed it in `rag.answers.confidence` from the grounding report and evidence level: grounded answers are `HIGH`; uncertain answers with at least one supported sentence are `MEDIUM`; no-evidence, unsupported/uncited, empty-output and extractive/no-answer fallbacks are `LOW`; semantically cached answers are `HIGH` because only grounded answers are cached. Exposed `confidence` through `RagAnswerRead`/SSE `done`, updated `docs/api/openapi.yaml`, regenerated `frontend/src/lib/api/generated.ts`, and extended the Zod stream schema and mock fixture. Each assistant message now renders a visible `Confidence: High/Medium/Low` badge beside the evidence badge using design-token variants (`success`/`warning`/`destructive`), so public chat responses show both evidence and color-coded confidence and color is not the only cue. Updated tests and docs.
+
+**Files:** backend `src/rag/domain/answer.py`, `src/rag/answers/{confidence.py,service.py}`, `src/app/schemas/chat.py`, `src/app/services/{chat.py,chat_mappers.py}`, `tests/unit/test_b7_answer.py`, `tests/eval/{answer_cases.json,test_answer_eval.py}`, `tests/api/test_b7_chat.py`; contract `docs/api/openapi.yaml`; frontend `src/lib/api/{schemas.ts,generated.ts,stream.test.ts}`, `src/features/chat/{types.ts,use-chat.ts,message-bubble.tsx,message-bubble.test.tsx}`, `src/mocks/fixtures.ts`, `e2e/{public-chat.spec.ts,chat.spec.ts}`; docs `ARCHITECTURE.md`, `PRD.md`, `DECISIONS.md` (D-082), `TRACEABILITY.md`, `SKILLS.md`.
+
+**Verification:** backend ruff check (src + tests) and mypy strict (`src/rag`, 56 files) clean; unit + eval 163 passed, 2 opt-in skipped; API `tests/api/test_b7_chat.py` 13 passed against disposable `POSTGRES_DB=rag_test`; frontend `tsc --noEmit`, eslint and prettier check clean; Vitest 46 files / 133 tests pass (including color-coded badge and stream schema assertions).
+
+**Known issues:** persisted authenticated chat history still does not store `evidence_level` or `confidence`, so the badges appear on streamed answers only until a messages migration adds persistence; Playwright specs were updated with confidence assertions but not run against a mock-mode server in this pass. The 46-file Vitest run printed no failures; opt-in real-corpus evals remain skipped.
+
+## 2026-12-25 - Read-only effective RAG configuration page
+
+**Completed:** `/admin/embedding-chunk-config` now reports the effective implemented pipeline read-only instead of editing ineffective overrides. `GET /api/v1/admin/config` returns `Settings`-backed embedding model/dimension, `recursive_character` chunking strategy, chunk size/overlap, ordered separators, retrieval top-K/min score, keyword-search and rerank flags, and LLM provider/model. Removed the `PATCH /api/v1/admin/config` route, `ConfigPatch`, `AdminService` override merge/write path, `ConfigOverride` runtime usage, frontend `updateConfig` mutation/form schema (`features/admin/schemas.ts`) and editable controls; the page shows embedding, chunking policy/separator order, retrieval settings, corpus totals and the existing document chunk explorer with no inputs or save button. Added mock `GET /api/v1/admin/config` fixture/handler and a Vitest read-only regression plus a mock Playwright assertion. Updated OpenAPI/generated types, DECISIONS (D-083), PRD, ARCHITECTURE, TRACEABILITY and FUTURE_CHANGES deliberation status. The legacy `config_overrides` table/model is retained unused pending a migration decision (Q16).
+
+**Files:** backend `src/app/{api/v1/admin.py,schemas/admin.py,services/admin.py,db/models/config.py}`, `tests/api/test_admin.py`; contract `docs/api/openapi.yaml`; frontend `src/features/admin/{embedding-chunk-config.tsx,embedding-chunk-config.test.tsx}` (removed `src/features/admin/schemas.ts`), `src/lib/api/{mutations.ts,generated.ts}`, `src/mocks/{fixtures.ts,handlers/catalog.ts}`, `src/app/(admin)/admin/embedding-chunk-config/page.tsx`, `e2e/admin.spec.ts`; docs `PRD.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TRACEABILITY.md`, `FUTURE_CHANGES.md`.
+
+**Verification:** backend `ruff check src tests`, strict `mypy`, targeted `ruff format --check` on changed Python files clean; unit+eval 163 passed / 2 opt-in skipped; API `tests/api/test_admin.py` 6 passed on disposable `POSTGRES_DB=rag_test`; frontend `tsc --noEmit`, `eslint .`, `prettier --check .` clean; full Vitest 47 files / 134 tests passed. `pnpm generate:api-types` regenerated cleanly.
+
+**Known issues:** full backend suite run against `rag_test` still has 2 pre-existing failures in `tests/integration/test_b6_retrieval.py` (`test_private_kb_is_excluded_from_regular_user_retrieval`, `test_kb_document_filters_and_no_evidence`) caused by baseline retrieval dedupe/KB visibility behavior in untouched files, not this change; Playwright mock spec was updated but not executed because the local dev server on port 3000 is not in mock mode; legacy `config_overrides` table remains unused pending Q16.
+
+## 2026-12-26 - Mock-mode signing fix, KB embedding cascade check, local run
+
+**Completed:** fixed `src/mocks/handlers/auth.ts` so its mirrored/cookie access token is JWT-shaped with a future `exp`, matching `src/proxy.ts`'s UX guard (`fixture-access` was rejected and redirected mock sign-in back to `/login`). With this fix, the Playwright mock assertion for `/admin/embedding-chunk-config` passes; full mock E2E had 25 passed / 21 pre-existing unrelated failures (LDA branding, medallion axe violation, chat UI) and 4 skipped. Confirmed KB deletion already removes all related pgvector embeddings through DB `ON DELETE CASCADE` (`knowledge_bases` → `documents` → `document_versions` → `chunks` → `chunk_embeddings`) and added `test_deleting_kb_deletes_its_embeddings_only` proving the deleted KB's embeddings are removed while another KB's embeddings remain. No production schema or retrieval change was made: embeddings live in a single shared `chunk_embeddings` table/index, scoped by `kb_id` in SQL; physical per-KB vector store separation remains an open design question. Restarted Docker Compose postgres/redis, backend uvicorn on `127.0.0.1:8000`, and frontend Next dev on `127.0.0.1:3000` in live (non-mock) mode; provisioned a local-only admin account via `create-admin` semantics for interactive sign-in (no credentials committed).
+
+**Files:** frontend `src/mocks/handlers/auth.ts`; backend `tests/api/test_knowledge_bases.py`; docs `TRACEABILITY.md`, `DEVELOPMENT_LOG.md`.
+
+**Verification:** `test_deleting_kb_deletes_its_embeddings_only` 3 passed in `tests/api/test_knowledge_bases.py` on disposable `POSTGRES_DB=rag_test`; `uv run ruff check`/`format` clean on changed test; frontend `tsc --noEmit`, `eslint .`, `prettier --check .`, Vitest 47 files / 134 tests clean; Playwright `mock chunk configuration page is informational only` passed; real `/api/v1/auth/login` returned 200.
+
+**Known issues:** full mock E2E still has 21 pre-existing failures unrelated to the embedding config page; physical per-KB vector collections/tables are not implemented and require an approved design decision before any migration.

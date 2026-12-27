@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { publicChatEnabled } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Dashboard — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Dashboard — LDA_CHATBOT" };
 
 export default function DashboardPage() {
   return (

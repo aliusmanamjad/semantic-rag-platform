@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -46,6 +46,9 @@ class LlmAssignment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Exactly one active assignment per (role, KB) group answers the chat; the
+    # others stay listed as shadowed alternatives an admin can activate.
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     __table_args__ = (
         CheckConstraint(
@@ -68,5 +71,18 @@ class LlmAssignment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "role",
             unique=True,
             postgresql_where=text("kb_id IS NULL"),
+        ),
+        Index(
+            "uq_llm_assignments_active_role_kb",
+            "role",
+            "kb_id",
+            unique=True,
+            postgresql_where=text("is_active AND kb_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_llm_assignments_active_role_global",
+            "role",
+            unique=True,
+            postgresql_where=text("is_active AND kb_id IS NULL"),
         ),
     )

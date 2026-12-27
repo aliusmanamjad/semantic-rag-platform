@@ -29,3 +29,12 @@ class VectorStore(Protocol):
     ) -> tuple[RetrievalCandidate, ...]:
         """Return candidates filtered by access, active version and status."""
         ...
+
+    def search_keyword(
+        self,
+        question: str,
+        request: RetrievalRequest,
+        config: RetrievalConfig,
+    ) -> tuple[RetrievalCandidate, ...]:
+        """Return lexical (full-text) candidates with the same SQL filters."""
+        ...

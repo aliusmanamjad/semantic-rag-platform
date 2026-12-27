@@ -8,19 +8,23 @@ from getpass import getpass
 from pathlib import Path
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.security import PasswordManager
-from app.db.enums import KBAccessLevel, UserRole
+from app.db.enums import DocumentStatus, KBAccessLevel, UserRole
 from app.db.models.auth import User
-from app.db.models.catalog import KnowledgeBase
+from app.db.models.catalog import DocumentVersion, KnowledgeBase
+from app.db.models.rag import Chunk, ChunkEmbedding
 from app.db.session import create_db_engine, create_session_factory
 from app.services.audit import AuditService
+from app.services.embedding_provider import create_embedding_provider
+from app.services.vector_store import PgVectorStore, load_embeddable_chunks
 from app.services.web_corpus import CrawlConfig, WebCorpusCrawler
 from rag.domain.errors import ConflictError
+from rag.services import iter_embedded_batches
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +32,7 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     settings = get_settings()
-    parser = argparse.ArgumentParser(prog="semantic-rag-backend")
+    parser = argparse.ArgumentParser(prog="lda-chatbot-backend")
     commands = parser.add_subparsers(dest="command", required=True)
     admin = commands.add_parser("create-admin", help="Create or promote an administrator")
     admin.add_argument("--email", required=True)
@@ -51,10 +55,20 @@ def main() -> None:
         help="Base path for filename lists found in page props (repeatable)",
     )
     crawl.add_argument("--output", help="Output directory (defaults to <data>/websites)")
+    reembed = commands.add_parser(
+        "reembed", help="Delete stored embeddings and rebuild them for indexed versions"
+    )
+    reembed.add_argument(
+        "--confirm", action="store_true", help="actually delete and rebuild (default is a dry run)"
+    )
     args = parser.parse_args()
 
     if args.command == "crawl-website":
         _crawl_website(settings, args.url, args.max_pages, args.download_base, args.output)
+        return
+
+    if args.command == "reembed":
+        _reembed(settings, confirm=args.confirm)
         return
 
     engine = create_db_engine(settings)
@@ -119,7 +133,7 @@ def _crawl_website(
 ) -> None:
     target = Path(output) if output else settings.documents_dir.parent / "websites"
     config = CrawlConfig(max_pages=max_pages, download_bases=tuple(download_bases))
-    with httpx.Client(headers={"User-Agent": "semantic-rag-corpus/1.0"}) as client:
+    with httpx.Client(headers={"User-Agent": "lda-chatbot-corpus/1.0"}) as client:
         manifest = WebCorpusCrawler(client, target, config).crawl(url)
     logger.info(
         "Captured %s pages and %s documents into %s",
@@ -127,6 +141,59 @@ def _crawl_website(
         len(manifest["documents"]),
         target,
     )
+
+
+def _reembed(settings: Settings, *, confirm: bool) -> None:
+    """Delete every stored embedding and rebuild it with the configured model."""
+    engine = create_db_engine(settings)
+    try:
+        factory = create_session_factory(engine)
+        store = PgVectorStore(factory, settings)
+        with factory() as session:
+            version_ids = list(
+                session.scalars(
+                    select(DocumentVersion.id).where(
+                        DocumentVersion.status == DocumentStatus.INDEXED
+                    )
+                ).all()
+            )
+            chunk_total = (
+                session.scalar(
+                    select(func.count()).select_from(Chunk).where(Chunk.version_id.in_(version_ids))
+                )
+                or 0
+            )
+        if not confirm:
+            logger.info(
+                "%s chunk(s) in %s indexed version(s) would be re-embedded with %s. "
+                "Re-run with --confirm.",
+                chunk_total,
+                len(version_ids),
+                settings.embedding_model,
+            )
+            return
+        with factory() as session:
+            session.execute(
+                delete(ChunkEmbedding).where(
+                    ChunkEmbedding.chunk_id.in_(
+                        select(Chunk.id).where(Chunk.version_id.in_(version_ids))
+                    )
+                )
+            )
+            session.commit()
+        provider = create_embedding_provider(settings)
+        embedded = 0
+        for version_id in version_ids:
+            chunks = load_embeddable_chunks(factory, version_id)
+            if not chunks:
+                continue
+            for batch in iter_embedded_batches(
+                chunks=chunks, provider=provider, config=settings.embedding_config
+            ):
+                embedded += store.upsert(version_id, batch)
+        logger.info("Re-embedded %s chunk(s) with %s", embedded, settings.embedding_model)
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":

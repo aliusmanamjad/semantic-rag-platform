@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Select, cast, delete, func, select, true
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.enums import (
@@ -26,13 +26,11 @@ from app.db.models.catalog import (
     ProcessingJob,
 )
 from app.db.models.chat import Conversation, Message
-from app.db.models.config import ConfigOverride
 from app.db.models.rag import Chunk, ChunkEmbedding, DuplicateCandidate
 from app.schemas.admin import (
     AdminStats,
     AuditLogPage,
     AuditLogRead,
-    ConfigPatch,
     ConfigSummary,
     QueriedDocument,
     UserKbAccessRead,
@@ -56,171 +54,124 @@ class AdminService:
 
     def stats(self) -> AdminStats:
         pending = [DocumentStatus(status.value) for status in DomainStatus if is_pending(status)]
+        active_since = datetime.now(UTC) - timedelta(minutes=self._settings.chat_active_window_min)
+        aggregates: dict[str, Select[object]] = {
+            "documents_total": select(func.count())
+            .select_from(Document)
+            .where(Document.archived_at.is_(None)),
+            "documents_indexed": select(func.count())
+            .select_from(Document)
+            .join(DocumentVersion, DocumentVersion.id == Document.active_version_id)
+            .where(
+                DocumentVersion.status == DocumentStatus.INDEXED,
+                Document.archived_at.is_(None),
+            ),
+            "documents_pending": select(func.count())
+            .select_from(Document)
+            .where(Document.status.in_(pending), Document.archived_at.is_(None)),
+            "ocr_required": select(func.count())
+            .select_from(PageExtraction)
+            .join(DocumentVersion, DocumentVersion.id == PageExtraction.version_id)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .where(
+                PageExtraction.page_class == PageClass.OCR_REQUIRED,
+                Document.archived_at.is_(None),
+            ),
+            "duplicate_candidates": select(func.count())
+            .select_from(DuplicateCandidate)
+            .where(DuplicateCandidate.status == DuplicateStatus.PENDING),
+            "failed_jobs": select(func.count())
+            .select_from(ProcessingJob)
+            .join(DocumentVersion, DocumentVersion.id == ProcessingJob.version_id)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .where(
+                ProcessingJob.status == JobStatus.FAILED,
+                DocumentVersion.status == DocumentStatus.FAILED,
+                Document.archived_at.is_(None),
+            ),
+            "chunks": select(func.count()).select_from(Chunk),
+            "embeddings": select(func.count()).select_from(ChunkEmbedding),
+            "conversations_total": select(func.count()).select_from(Conversation),
+            "conversations_active": select(
+                func.count(func.distinct(Message.conversation_id))
+            ).where(Message.created_at >= active_since),
+            "chat_users": select(
+                func.count(func.distinct(Conversation.owner_user_id))
+                + func.count(func.distinct(Conversation.public_session_id))
+            ),
+            "messages_total": select(func.count()).select_from(Message),
+            "assistant_messages": select(func.count())
+            .select_from(Message)
+            .where(Message.role == MessageRole.ASSISTANT),
+            "incomplete_messages": select(func.count())
+            .select_from(Message)
+            .where(Message.status == MessageStatus.INCOMPLETE),
+            "answers_with_sources": select(func.count())
+            .select_from(Message)
+            .where(Message.role == MessageRole.ASSISTANT, Message.sources.is_not(None)),
+            "average_latency_ms": select(func.avg(Message.latency_ms)),
+            "average_first_token_ms": select(func.avg(Message.first_token_ms)),
+        }
+        # One round trip for every aggregate instead of ~17 separate count queries.
+        values = (
+            self._session.execute(
+                select(
+                    *(
+                        statement.scalar_subquery().label(name)
+                        for name, statement in aggregates.items()
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
         recent = self._session.scalars(
             select(AuditLog)
             .order_by(AuditLog.created_at.desc())
             .limit(self._settings.admin_recent_activity_limit)
         ).all()
         return AdminStats(
-            documents_total=self._count(select(Document.id).where(Document.archived_at.is_(None))),
-            documents_indexed=self._count(
-                select(Document.id)
-                .join(DocumentVersion, DocumentVersion.id == Document.active_version_id)
-                .where(
-                    DocumentVersion.status == DocumentStatus.INDEXED,
-                    Document.archived_at.is_(None),
-                )
-            ),
-            documents_pending=self._count(
-                select(Document.id).where(
-                    Document.status.in_(pending),
-                    Document.archived_at.is_(None),
-                )
-            ),
-            ocr_required=self._count(
-                select(PageExtraction.id)
-                .join(DocumentVersion, DocumentVersion.id == PageExtraction.version_id)
-                .join(Document, Document.id == DocumentVersion.document_id)
-                .where(
-                    PageExtraction.page_class == PageClass.OCR_REQUIRED,
-                    Document.archived_at.is_(None),
-                )
-            ),
-            duplicate_candidates=self._count(
-                select(DuplicateCandidate.id).where(
-                    DuplicateCandidate.status == DuplicateStatus.PENDING
-                )
-            ),
-            failed_jobs=self._count(
-                select(ProcessingJob.id)
-                .join(DocumentVersion, DocumentVersion.id == ProcessingJob.version_id)
-                .join(Document, Document.id == DocumentVersion.document_id)
-                .where(
-                    ProcessingJob.status == JobStatus.FAILED,
-                    DocumentVersion.status == DocumentStatus.FAILED,
-                    Document.archived_at.is_(None),
-                )
-            ),
-            chunks=self._count(select(Chunk.id)),
-            embeddings=self._count(select(ChunkEmbedding.chunk_id)),
-            conversations_total=self._count(select(Conversation.id)),
-            conversations_active=self._count(
-                select(Message.conversation_id)
-                .where(
-                    Message.created_at
-                    >= datetime.now(UTC) - timedelta(minutes=self._settings.chat_active_window_min)
-                )
-                .distinct()
-            ),
-            chat_users=(
-                self._count(
-                    select(Conversation.owner_user_id)
-                    .where(Conversation.owner_user_id.is_not(None))
-                    .distinct()
-                )
-                + self._count(
-                    select(Conversation.public_session_id)
-                    .where(Conversation.public_session_id.is_not(None))
-                    .distinct()
-                )
-            ),
-            messages_total=self._count(select(Message.id)),
-            assistant_messages=self._count(
-                select(Message.id).where(Message.role == MessageRole.ASSISTANT)
-            ),
-            incomplete_messages=self._count(
-                select(Message.id).where(Message.status == MessageStatus.INCOMPLETE)
-            ),
-            answers_with_sources=self._count(
-                select(Message.id).where(
-                    Message.role == MessageRole.ASSISTANT, Message.sources.is_not(None)
-                )
-            ),
-            average_latency_ms=self._average(Message.latency_ms),
-            average_first_token_ms=self._average(Message.first_token_ms),
+            documents_total=int(values["documents_total"]),
+            documents_indexed=int(values["documents_indexed"]),
+            documents_pending=int(values["documents_pending"]),
+            ocr_required=int(values["ocr_required"]),
+            duplicate_candidates=int(values["duplicate_candidates"]),
+            failed_jobs=int(values["failed_jobs"]),
+            chunks=int(values["chunks"]),
+            embeddings=int(values["embeddings"]),
+            conversations_total=int(values["conversations_total"]),
+            conversations_active=int(values["conversations_active"]),
+            chat_users=int(values["chat_users"]),
+            messages_total=int(values["messages_total"]),
+            assistant_messages=int(values["assistant_messages"]),
+            incomplete_messages=int(values["incomplete_messages"]),
+            answers_with_sources=int(values["answers_with_sources"]),
+            average_latency_ms=_rounded(values["average_latency_ms"]),
+            average_first_token_ms=_rounded(values["average_first_token_ms"]),
             top_documents=self._top_documents(),
             recent_activity=[AuditLogRead.model_validate(row) for row in recent],
         )
 
-    # Runtime-overridable configuration keys. Everything else (embedding model,
-    # dimension, LLM, etc.) is read straight from environment-backed settings.
-    _OVERRIDABLE_KEYS = ("chunk_size_chars", "chunk_overlap_chars", "retrieval_top_k")
-
-    def config_overrides(self) -> dict[str, str]:
-        """Return all persisted config overrides keyed by setting name."""
-        rows = self._session.scalars(select(ConfigOverride)).all()
-        return {row.key: row.value for row in rows}
-
-    def _resolved_int(self, key: str, env_value: int) -> int:
-        overrides = self.config_overrides()
-        raw = overrides.get(key)
-        if raw is None:
-            return env_value
-        try:
-            return int(raw)
-        except (TypeError, ValueError):
-            return env_value
+    # Identifier for the single framework-free splitter in rag.chunking.
+    _CHUNKING_STRATEGY = "recursive_character"
 
     def config_summary(self) -> ConfigSummary:
-        chunk_size = self._resolved_int("chunk_size_chars", self._settings.chunk_size_chars)
-        chunk_overlap = self._resolved_int(
-            "chunk_overlap_chars", self._settings.chunk_overlap_chars
-        )
-        retrieval_top_k = self._resolved_int("retrieval_top_k", self._settings.retrieval_top_k)
+        """Report the effective environment-backed values the pipeline actually applies."""
+        chunk = self._settings.chunk_config
         return ConfigSummary(
             embedding_model=self._settings.embedding_model,
             embedding_dim=self._settings.embedding_dim,
-            chunk_size_chars=chunk_size,
-            chunk_overlap_chars=chunk_overlap,
-            retrieval_top_k=retrieval_top_k,
+            chunking_strategy=self._CHUNKING_STRATEGY,
+            chunk_size_chars=chunk.size,
+            chunk_overlap_chars=chunk.overlap,
+            chunk_separators=list(chunk.separators),
+            retrieval_top_k=self._settings.retrieval_top_k,
             retrieval_min_score=self._settings.retrieval_min_score,
+            keyword_search_enabled=self._settings.keyword_search_enabled,
+            rerank_enabled=self._settings.rerank_enabled,
             llm_provider=self._settings.llm_provider,
             llm_model=self._settings.llm_model,
         )
-
-    def update_config_overrides(self, patch: ConfigPatch, actor_id: uuid.UUID) -> ConfigSummary:
-        """Persist admin configuration overrides and return the resolved summary."""
-
-        def resolved(key: str, env_value: int) -> int:
-            return self._resolved_int(key, env_value)
-
-        next_size = (
-            patch.chunk_size_chars
-            if patch.chunk_size_chars is not None
-            else resolved("chunk_size_chars", self._settings.chunk_size_chars)
-        )
-        next_overlap = (
-            patch.chunk_overlap_chars
-            if patch.chunk_overlap_chars is not None
-            else resolved("chunk_overlap_chars", self._settings.chunk_overlap_chars)
-        )
-        if next_overlap >= next_size:
-            raise ValidationError("chunk_overlap_chars must be smaller than chunk_size_chars")
-
-        updates: dict[str, str] = {}
-        if patch.chunk_size_chars is not None:
-            updates["chunk_size_chars"] = str(patch.chunk_size_chars)
-        if patch.chunk_overlap_chars is not None:
-            updates["chunk_overlap_chars"] = str(patch.chunk_overlap_chars)
-        if patch.retrieval_top_k is not None:
-            updates["retrieval_top_k"] = str(patch.retrieval_top_k)
-
-        for key, value in updates.items():
-            existing = self._session.get(ConfigOverride, key)
-            if existing is None:
-                existing = ConfigOverride(key=key, updated_by=actor_id)
-                self._session.add(existing)
-            existing.value = value
-            existing.updated_by = actor_id
-
-        self._audit.record(
-            "CONFIG_UPDATED",
-            target_type="config",
-            actor_user_id=actor_id,
-            metadata=updates,
-        )
-        self._session.commit()
-        return self.config_summary()
 
     def users(self, limit: int, offset: int) -> UserPage:
         total = self._count(select(User.id))
@@ -331,10 +282,6 @@ class AdminService:
     def _count(self, statement: Select[object]) -> int:
         return self._session.scalar(select(func.count()).select_from(statement.subquery())) or 0
 
-    def _average(self, column: InstrumentedAttribute[int | None]) -> int | None:
-        value = self._session.scalar(select(func.avg(column)))
-        return None if value is None else round(float(value))
-
     def _top_documents(self, limit: int = 5) -> list[QueriedDocument]:
         """Most-cited documents across stored answers, from the sources snapshots."""
         source = (
@@ -356,3 +303,7 @@ class AdminService:
             QueriedDocument(document_name=row.document_name, citations=row.citations)
             for row in rows
         ]
+
+
+def _rounded(value: object) -> int | None:
+    return None if value is None else round(float(value))

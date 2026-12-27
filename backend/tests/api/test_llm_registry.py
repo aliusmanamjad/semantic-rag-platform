@@ -138,7 +138,7 @@ def test_assignments_upsert_and_resolve_by_role_and_kb(
         assert resolve_model(session, "user", set()).label == "Role model"
         assert resolve_model(session, "public", {kb}) is None
 
-    # A KB can serve several models at once; the newest assignment wins.
+    # A KB can serve several models at once; assigning activates the new one.
     third = client.post(
         "/api/v1/llm-models", json={"label": "Third model", "kind": "local", "model": "m-third"}
     ).json()
@@ -147,14 +147,37 @@ def test_assignments_upsert_and_resolve_by_role_and_kb(
         json={"llm_model_id": third["id"], "role": "user", "kb_id": str(kb)},
     )
     assert extra.status_code == 200, extra.text
-    assert len(client.get("/api/v1/llm-assignments").json()) == 3
+    listed = client.get("/api/v1/llm-assignments").json()
+    assert len(listed) == 3
+    active = {item["id"]: item["is_active"] for item in listed}
+    assert active[extra.json()["id"]] is True
+    assert active[exact.json()["id"]] is False
+    assert active[default.json()["id"]] is True
     with app.state.session_factory() as session:
         assert resolve_model(session, "user", {kb}).label == "Third model"
 
-    assert client.delete(f"/api/v1/llm-assignments/{extra.json()['id']}").status_code == 204
+    # The status is editable: activating one shadows the rest of its group.
+    toggled = client.patch(
+        f"/api/v1/llm-assignments/{exact.json()['id']}", json={"is_active": True}
+    )
+    assert toggled.status_code == 200, toggled.text
+    assert toggled.json()["is_active"] is True
+    listed = {item["id"]: item for item in client.get("/api/v1/llm-assignments").json()}
+    assert listed[extra.json()["id"]]["is_active"] is False
     with app.state.session_factory() as session:
         assert resolve_model(session, "user", {kb}).label == "KB model"
 
+    # Deactivating everything in a group falls back to the role default.
+    assert (
+        client.patch(
+            f"/api/v1/llm-assignments/{exact.json()['id']}", json={"is_active": False}
+        ).status_code
+        == 200
+    )
+    with app.state.session_factory() as session:
+        assert resolve_model(session, "user", {kb}).label == "Role model"
+
     assert client.delete(f"/api/v1/llm-assignments/{exact.json()['id']}").status_code == 204
+    assert client.delete(f"/api/v1/llm-assignments/{extra.json()['id']}").status_code == 204
     with app.state.session_factory() as session:
         assert resolve_model(session, "user", {kb}).label == "Role model"

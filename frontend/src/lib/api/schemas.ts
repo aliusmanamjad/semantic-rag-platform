@@ -40,6 +40,7 @@ export const ragAnswerSchema = z.object({
   answer: z.string(),
   sources: z.array(sourceSchema),
   evidence_level: z.enum(["GROUNDED", "UNCERTAIN", "NO_EVIDENCE"]),
+  confidence: z.enum(["HIGH", "MEDIUM", "LOW"]),
   retrieval_meta: z
     .object({ top_k: z.number().optional(), mock: z.boolean().optional() })
     .passthrough()

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from rag.domain.answer import AnswerConfig, ChatRole, ChatTurn, EvidenceLevel
+from rag.domain.answer import AnswerConfig, ChatRole, ChatTurn, ConfidenceLevel, EvidenceLevel
 from rag.domain.llm import LlmConfig
 from rag.domain.retrieval import RetrievedChunk
 from rag.prompts import load_prompt
@@ -67,8 +67,13 @@ def test_answer_eval_set() -> None:
         answer = service.answer(standalone, chunks, history, {"eval_case": case["id"]})
 
         assert answer.evidence_level is EvidenceLevel(str(case["expected_evidence"])), case["id"]
+        assert answer.confidence is ConfidenceLevel(str(case["expected_confidence"])), case["id"]
         assert len(provider.calls) == case["expected_llm_calls"], case["id"]
-        assert answer.retrieval_meta == {"eval_case": case["id"]}
+        assert answer.retrieval_meta["eval_case"] == case["id"]
+        if chunks:
+            assert {"sentences", "uncited_sentences", "weakly_supported_sentences"} <= (
+                answer.retrieval_meta.keys()
+            )
         for expected in case["contains"]:
             assert expected in answer.answer, case["id"]
         for forbidden in case["absent"]:

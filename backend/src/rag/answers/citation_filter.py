@@ -8,6 +8,12 @@ from uuid import UUID
 _CITATION = re.compile(r"\[([0-9a-fA-F-]{36})\]")
 _UUID_CHARS = frozenset("0123456789abcdefABCDEF-")
 _MAX_CITATION_CHARS = 38  # '[' + 36 UUID characters + ']'
+_BRACKETS = str.maketrans({"【": "[", "】": "]", "［": "[", "］": "]", "﹝": "[", "﹞": "]"})
+
+
+def normalize_citations(text: str) -> str:
+    """Map fullwidth/typographic citation brackets to ASCII so they parse."""
+    return text.translate(_BRACKETS)
 
 
 class CitationFilter:
@@ -26,7 +32,7 @@ class CitationFilter:
         """Accept one provider delta and return the safe text it releases."""
         if not delta:
             return []
-        self._buffer += delta
+        self._buffer += normalize_citations(delta)
         emitted: list[str] = []
         while self._buffer:
             chunk, progressed = self._consume()

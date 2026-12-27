@@ -11,6 +11,55 @@ export type LlmModelWrite = ApiSchemas["LlmModelWrite"];
 export type LlmModelPatch = ApiSchemas["LlmModelPatch"];
 export type LlmAssignment = ApiSchemas["LlmAssignment"];
 export type LlmAssignmentWrite = ApiSchemas["LlmAssignmentWrite"];
+export type Faq = ApiSchemas["Faq"];
+export type Feedback = ApiSchemas["Feedback"];
+export type FeedbackWrite = ApiSchemas["FeedbackWrite"];
+export type FeedbackPage = ApiSchemas["FeedbackPage"];
+
+// Temporary UAT presentation types (kept explicit until OpenAPI is regenerated after approval).
+export interface UatIdentity {
+  name: string;
+  contact: string;
+  registered_at: string;
+}
+export interface UatIdentityWrite {
+  name: string;
+  contact: string;
+}
+export interface UatFeedbackWrite {
+  message_ref: string;
+  verdict: "approved" | "disapproved";
+  comment?: string | null;
+}
+export interface UatTurn {
+  id: string;
+  message_ref: string;
+  question: string;
+  answer: string;
+  verdict: "approved" | "disapproved" | null;
+  comment: string | null;
+  confidence: string | null;
+  evidence_level: string | null;
+  sources: Source[] | null;
+  execution_trace: Record<string, unknown> | null;
+  created_at: string;
+  feedback_at: string | null;
+}
+export interface UatParticipant {
+  name: string;
+  contact: string;
+  question_count: number;
+  feedback_count: number;
+  approved_count: number;
+  disapproved_count: number;
+  turns: UatTurn[];
+}
+export interface UatParticipantsPage {
+  items: UatParticipant[];
+  total: number;
+  limit: number;
+  offset: number;
+}
 export type KnowledgeBase = ApiSchemas["KnowledgeBase"];
 export type KnowledgeBaseWrite = ApiSchemas["KnowledgeBaseWrite"];
 export type Document = ApiSchemas["Document"];

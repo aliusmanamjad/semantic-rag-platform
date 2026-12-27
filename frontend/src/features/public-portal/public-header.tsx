@@ -30,6 +30,9 @@ export function PublicHeader({ chatEnabled }: Props) {
             <Link href={publicPortalLinks.home}>Home</Link>
           </Button>
           <Button asChild size="sm" variant="ghost">
+            <Link href={publicPortalLinks.faqs}>FAQs</Link>
+          </Button>
+          <Button asChild size="sm" variant="ghost">
             <Link href={publicPortalLinks.privacy}>Privacy &amp; model notice</Link>
           </Button>
           {chatEnabled && (

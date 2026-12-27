@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from rag.domain.answer import EvidenceLevel
+from rag.domain.answer import ConfidenceLevel, EvidenceLevel
 
 
 class SourceRead(BaseModel):
@@ -22,6 +22,7 @@ class RagAnswerRead(BaseModel):
     answer: str
     sources: list[SourceRead]
     evidence_level: EvidenceLevel
+    confidence: ConfidenceLevel
     retrieval_meta: dict[str, object] = Field(default_factory=dict)
 
 
@@ -68,10 +69,15 @@ class RagQueryRequest(BaseModel):
     question: str = Field(min_length=1)
     conversation_id: uuid.UUID | None = None
     history: list[MessageRead] | None = None
+    # Temporary UAT correlation id so public answers and feedback share one ref.
+    message_ref: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class PublicSessionRead(BaseModel):
     expires_at: datetime
+    uat_name: str | None = None
+    uat_contact: str | None = None
+    uat_registered: bool = False
 
 
 class ApiClientWrite(BaseModel):

@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { EmbeddingChunkConfig } from "@/features/admin/embedding-chunk-config";
 
 export const metadata: Metadata = {
-  title: "Embedding & chunk configuration — Semantic RAG Platform",
+  title: "Embedding & chunk configuration — LDA_CHATBOT",
 };
 
 export default function EmbeddingChunkConfigPage() {
@@ -11,7 +11,7 @@ export default function EmbeddingChunkConfigPage() {
     <>
       <PageHeader
         title="Embedding & chunk configuration"
-        description="Active RAG pipeline configuration: embedding model, chunking filters, and corpus processing totals."
+        description="Effective RAG pipeline configuration: embedding model, chunking policy, retrieval settings, and corpus processing totals."
       />
       <EmbeddingChunkConfig />
     </>

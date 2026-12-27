@@ -89,6 +89,7 @@ export function ChatView() {
           emptyDescription="Ask a question to get a grounded, cited answer."
           onSubmit={(question) => void submit(question)}
           onStop={chat.stop}
+          feedbackMode="authenticated"
         />
       </div>
     </div>

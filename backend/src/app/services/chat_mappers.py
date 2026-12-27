@@ -42,6 +42,7 @@ def answer_read(answer: RagAnswer) -> RagAnswerRead:
             for source in answer.sources
         ],
         evidence_level=answer.evidence_level,
+        confidence=answer.confidence,
         retrieval_meta=answer.retrieval_meta,
     )
 

@@ -7,11 +7,14 @@ import uuid
 from collections.abc import Iterator, Sequence
 from string import Template
 
-from rag.answers.citation_filter import CitationFilter
+from rag.answers.citation_filter import CitationFilter, normalize_citations
+from rag.answers.confidence import confidence_level
+from rag.answers.grounding import verify_answer
 from rag.domain.answer import (
     AnswerConfig,
     AnswerSource,
     ChatTurn,
+    ConfidenceLevel,
     EvidenceLevel,
     RagAnswer,
     RagEvent,
@@ -79,6 +82,7 @@ class AnswerService:
                 answer=self._config.no_answer_prompt.strip(),
                 sources=(),
                 evidence_level=EvidenceLevel.NO_EVIDENCE,
+                confidence=ConfidenceLevel.LOW,
                 retrieval_meta=meta,
             )
             yield RagEvent(type=RagEventType.SOURCES, sources=())
@@ -87,16 +91,57 @@ class AnswerService:
         yield RagEvent(type=RagEventType.SOURCES, sources=sources)
         citation_filter = CitationFilter(frozenset(source.chunk_id for source in sources))
         raw_parts: list[str] = []
-        for delta in self._provider.stream(self._messages(question, chunks, history), self._llm):
+        for delta in self._answer_deltas(question, chunks, history):
             raw_parts.append(delta)
             for safe in citation_filter.push(delta):
                 yield RagEvent(type=RagEventType.TOKEN, delta=safe)
         for safe in citation_filter.flush():
             yield RagEvent(type=RagEventType.TOKEN, delta=safe)
         raw = "".join(raw_parts)
-        answer, invalid = _validated_answer(raw, sources, meta)
+        evidence = {chunk.chunk_id: chunk.text for chunk in chunks}
+        answer, invalid = _validated_answer(
+            raw,
+            sources,
+            meta,
+            evidence,
+            strict=self._config.strict_citations,
+            support_threshold=self._config.citation_support_threshold,
+            no_answer=self._config.no_answer_prompt.strip(),
+        )
         yield RagEvent(type=RagEventType.DONE, answer=answer)
         _ = invalid
+
+    def _answer_deltas(
+        self, question: str, chunks: Sequence[RetrievedChunk], history: Sequence[ChatTurn]
+    ) -> Iterator[str]:
+        """Draft, then run a bounded self-review loop before emitting the final answer."""
+        if not self._config.critique_enabled:
+            return self._provider.stream(self._messages(question, chunks, history), self._llm)
+        draft = "".join(self._provider.stream(self._messages(question, chunks, history), self._llm))
+        reviewed = draft
+        for _ in range(self._config.review_max_loops):
+            reviewed = "".join(
+                self._provider.stream(
+                    self._revision_messages(question, chunks, history, reviewed), self._llm
+                )
+            ).strip() or reviewed
+        # Emit the reviewed answer without starting another LLM stream.
+        return iter([reviewed])
+
+    def _revision_messages(
+        self,
+        question: str,
+        chunks: Sequence[RetrievedChunk],
+        history: Sequence[ChatTurn],
+        draft: str,
+    ) -> tuple[LlmMessage, LlmMessage]:
+        prompt = Template(self._config.critique_prompt).substitute(
+            history=self._history(history), evidence=self._evidence(chunks), draft=draft
+        )
+        return (
+            LlmMessage(role="system", content=prompt),
+            LlmMessage(role="user", content=question),
+        )
 
     def _messages(
         self, question: str, chunks: Sequence[RetrievedChunk], history: Sequence[ChatTurn]
@@ -127,6 +172,8 @@ class AnswerService:
     def _validate(self) -> None:
         if self._config.context_max_chars <= 0 or self._config.history_turns < 0:
             raise ValidationError("Answer context and history limits are invalid.")
+        if self._config.critique_enabled and not self._config.critique_prompt.strip():
+            raise ValidationError("The critique prompt is not configured.")
         if self._llm.max_tokens <= 0 or not self._llm.model_id:
             raise ValidationError("The LLM is not configured.")
 
@@ -144,7 +191,14 @@ def _sources(chunks: Sequence[RetrievedChunk]) -> tuple[AnswerSource, ...]:
 
 
 def _validated_answer(
-    raw: str, sources: tuple[AnswerSource, ...], meta: dict[str, object]
+    raw: str,
+    sources: tuple[AnswerSource, ...],
+    meta: dict[str, object],
+    evidence: dict[uuid.UUID, str],
+    *,
+    strict: bool,
+    support_threshold: float,
+    no_answer: str,
 ) -> tuple[RagAnswer, bool]:
     allowed = {source.chunk_id for source in sources}
     cited: set[uuid.UUID] = set()
@@ -163,16 +217,81 @@ def _validated_answer(
         cited.add(chunk_id)
         return match.group(0)
 
-    answer = _CITATION.sub(replace, raw).strip()
-    grounded = bool(cited) and not invalid
+    cleaned = _CITATION.sub(replace, normalize_citations(raw)).strip()
+    report = verify_answer(cleaned, evidence, support_threshold=support_threshold)
+    meta = {
+        **meta,
+        "sentences": len(report.checks),
+        "uncited_sentences": len(report.uncited),
+        "weakly_supported_sentences": len(report.weakly_supported),
+    }
+    if strict and report.uncited and any(check.cited for check in report.checks):
+        # Hard guardrail: a sentence without any valid citation is removed,
+        # keeping headings, list markers and line layout of what remains.
+        # Cited but paraphrased sentences are kept and downgrade the evidence
+        # level instead of discarding a possibly correct answer.
+        kept = report.retained.strip()
+        if kept:
+            cleaned = kept
+        # Related evidence exists and the model answered: never replace the
+        # whole answer with the uncertainty text. It stays visible as
+        # UNCERTAIN; only an empty answer falls back to the no-answer text.
+    if not cleaned:
+        return (
+            RagAnswer(
+                answer=no_answer,
+                sources=sources,
+                evidence_level=EvidenceLevel.UNCERTAIN,
+                confidence=ConfidenceLevel.LOW,
+                retrieval_meta=meta,
+            ),
+            invalid,
+        )
+    if cleaned.strip() == no_answer.strip():
+        # The model gave up although evidence exists: answer vaguely by
+        # quoting the closest passage instead of refusing outright.
+        hedged = _hedged_excerpt(sources[0], evidence) if sources else None
+        if hedged is not None:
+            meta = {**meta, "fallback": "extractive"}
+            return (
+                RagAnswer(
+                    answer=hedged,
+                    sources=sources,
+                    evidence_level=EvidenceLevel.UNCERTAIN,
+                    confidence=ConfidenceLevel.LOW,
+                    retrieval_meta=meta,
+                ),
+                invalid,
+            )
+    grounded = (
+        bool(cited)
+        and not invalid
+        and not report.uncited
+        and not report.weakly_supported
+        and not report.needs_citation
+    )
+    level = EvidenceLevel.GROUNDED if grounded else EvidenceLevel.UNCERTAIN
     return (
         RagAnswer(
-            answer=answer,
+            answer=cleaned,
             sources=sources,
-            evidence_level=EvidenceLevel.GROUNDED if grounded else EvidenceLevel.UNCERTAIN,
+            evidence_level=level,
+            confidence=confidence_level(report, evidence_level=level),
             retrieval_meta=meta,
         ),
         invalid,
+    )
+
+
+def _hedged_excerpt(source: AnswerSource, evidence: dict[uuid.UUID, str]) -> str | None:
+    """Quote the closest evidence passage when the model cannot commit."""
+    text = " ".join(evidence.get(source.chunk_id, "").split())
+    if not text:
+        return None
+    excerpt = text[:280].rsplit(" ", 1)[0] if len(text) > 280 else text
+    return (
+        "I could not find a direct statement for that, but the closest passage in the "
+        f'documents says: "{excerpt}" [{source.chunk_id}]'
     )
 
 

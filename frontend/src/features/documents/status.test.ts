@@ -19,10 +19,13 @@ describe("document status mapping", () => {
     expect(documentStatusVariant("INDEXED")).toBe("success");
   });
 
-  it("polls only non-terminal states", () => {
+  it("polls only states that can change without human input", () => {
     for (const status of documentStatuses) {
-      expect(shouldPollDocument(status)).toBe(!isTerminalDocumentStatus(status));
+      expect(shouldPollDocument(status)).toBe(
+        !isTerminalDocumentStatus(status) && status !== "REVIEW_REQUIRED",
+      );
     }
+    expect(shouldPollDocument("REVIEW_REQUIRED")).toBe(false);
     expect(isTerminalDocumentStatus("INDEXED")).toBe(true);
     expect(isTerminalDocumentStatus("REJECTED")).toBe(true);
     expect(isTerminalDocumentStatus("FAILED")).toBe(true);

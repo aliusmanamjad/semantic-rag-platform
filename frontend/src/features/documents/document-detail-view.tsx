@@ -181,7 +181,7 @@ export function DocumentDetailView({
 
       <section aria-labelledby="pipeline-heading" className="space-y-3">
         <h2 id="pipeline-heading" className="text-lg font-semibold">
-          Semantic-RAG pipeline
+          LDA_CHATBOT pipeline
         </h2>
         <Card>
           <CardHeader>

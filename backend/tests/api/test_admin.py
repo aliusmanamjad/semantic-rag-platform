@@ -236,24 +236,7 @@ def test_admin_chat_review_is_admin_only_and_audited(
     assert any(entry["target_id"] == str(conversation_id) for entry in logs.json()["items"])
 
 
-def test_admin_config_get_returns_settings_values(
-    api: tuple[FastAPI, TestClient], admin_user: User, reviewer_user: User, sign_in
-) -> None:
-    _app, client = api
-    assert client.get("/api/v1/admin/config").status_code == 401
-
-    sign_in(reviewer_user.email)
-    config = client.get("/api/v1/admin/config")
-    assert config.status_code == 200
-    body = config.json()
-    assert body["embedding_model"] == "intfloat/multilingual-e5-small"
-    assert body["embedding_dim"] == 384
-    assert body["chunk_size_chars"] == 1000
-    assert body["chunk_overlap_chars"] == 150
-    assert body["retrieval_top_k"] == 5
-
-
-def test_admin_config_patch_requires_admin(
+def test_admin_config_get_returns_effective_settings(
     api: tuple[FastAPI, TestClient],
     admin_user: User,
     reviewer_user: User,
@@ -261,74 +244,65 @@ def test_admin_config_patch_requires_admin(
     sign_in,
 ) -> None:
     _app, client = api
-    patch = {"chunk_size_chars": 2000}
-
-    assert client.patch("/api/v1/admin/config", json=patch).status_code == 401
+    assert client.get("/api/v1/admin/config").status_code == 401
 
     sign_in(regular_user.email)
-    assert client.patch("/api/v1/admin/config", json=patch).status_code == 403
+    assert client.get("/api/v1/admin/config").status_code == 403
 
     sign_in(reviewer_user.email)
-    assert client.patch("/api/v1/admin/config", json=patch).status_code == 403
+    config = client.get("/api/v1/admin/config")
+    assert config.status_code == 200
+    body = config.json()
+    assert body["embedding_model"] == "intfloat/multilingual-e5-small"
+    assert body["embedding_dim"] == 384
+    assert body["chunking_strategy"] == "recursive_character"
+    assert body["chunk_size_chars"] == 1000
+    assert body["chunk_overlap_chars"] == 150
+    assert body["chunk_separators"] == ["\n\n", "\n", ". ", " "]
+    assert body["retrieval_top_k"] == 5
+    assert body["retrieval_min_score"] == 0.83
+    assert body["keyword_search_enabled"] is True
+    assert body["rerank_enabled"] is False
+
+
+def test_admin_config_ignores_legacy_overrides(
+    api: tuple[FastAPI, TestClient], admin_user: User, sign_in
+) -> None:
+    app, client = api
+    with app.state.session_factory() as session:
+        session.add_all(
+            [
+                ConfigOverride(key="chunk_size_chars", value="2000", updated_by=admin_user.id),
+                ConfigOverride(key="chunk_overlap_chars", value="300", updated_by=admin_user.id),
+                ConfigOverride(key="retrieval_top_k", value="8", updated_by=admin_user.id),
+            ]
+        )
+        session.commit()
 
     sign_in(admin_user.email)
-    assert client.patch("/api/v1/admin/config", json=patch).status_code == 200
+    config = client.get("/api/v1/admin/config")
+    assert config.status_code == 200
+    body = config.json()
+    assert body["chunk_size_chars"] == 1000
+    assert body["chunk_overlap_chars"] == 150
+    assert body["retrieval_top_k"] == 5
 
 
-def test_admin_config_patch_updates_and_persists(
+def test_admin_config_is_read_only(
     api: tuple[FastAPI, TestClient], admin_user: User, sign_in
 ) -> None:
     app, client = api
     sign_in(admin_user.email)
 
-    updated = client.patch(
+    response = client.patch(
         "/api/v1/admin/config",
-        json={
-            "chunk_size_chars": 2000,
-            "chunk_overlap_chars": 300,
-            "retrieval_top_k": 8,
-        },
+        json={"chunk_size_chars": 2000, "chunk_overlap_chars": 300, "retrieval_top_k": 8},
     )
-    assert updated.status_code == 200, updated.text
-    body = updated.json()
-    assert body["chunk_size_chars"] == 2000
-    assert body["chunk_overlap_chars"] == 300
-    assert body["retrieval_top_k"] == 8
-    # Embedding values stay read-only (require migration + reprocessing).
-    assert body["embedding_model"] == "intfloat/multilingual-e5-small"
-    assert body["embedding_dim"] == 384
+    # Route is absent; the central error handler maps Starlette's 405 to the
+    # contract's VALIDATION_ERROR (HTTP 400) body.
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
     with app.state.session_factory() as session:
-        size_override = session.get(ConfigOverride, "chunk_size_chars")
-        assert size_override is not None
-        assert size_override.value == "2000"
-        assert size_override.updated_by == admin_user.id
-        top_k_override = session.get(ConfigOverride, "retrieval_top_k")
-        assert top_k_override is not None
-        assert top_k_override.value == "8"
-
-    refreshed = client.get("/api/v1/admin/config")
-    assert refreshed.status_code == 200
-    assert refreshed.json()["chunk_size_chars"] == 2000
-    assert refreshed.json()["retrieval_top_k"] == 8
-
-
-def test_admin_config_patch_rejects_overlap_ge_size(
-    api: tuple[FastAPI, TestClient], admin_user: User, sign_in
-) -> None:
-    _app, client = api
-    sign_in(admin_user.email)
-
-    rejected = client.patch(
-        "/api/v1/admin/config",
-        json={"chunk_size_chars": 100, "chunk_overlap_chars": 100},
-    )
-    assert rejected.status_code == 400
-    assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
-
-    rejected = client.patch(
-        "/api/v1/admin/config",
-        json={"chunk_overlap_chars": 2000},
-    )
-    assert rejected.status_code == 400
-    assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert session.get(ConfigOverride, "chunk_size_chars") is None
+        assert session.get(ConfigOverride, "retrieval_top_k") is None

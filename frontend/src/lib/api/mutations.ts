@@ -1,4 +1,5 @@
 import { apiFetch, apiPath, withQuery } from "./client";
+import type { ApiRequestPath } from "./client";
 import {
   apiClientWithKeySchema,
   conversationSchema,
@@ -7,16 +8,16 @@ import {
   userSchema,
 } from "./schemas";
 import { streamSse } from "./stream";
-import type { ConfigPatchValues } from "@/features/admin/schemas";
 import type {
   ApiClientWithKey,
   ApiClientWrite,
-  ConfigSummary,
   Conversation,
   ConversationWrite,
   Document,
   DuplicateCandidate,
   DuplicateDecision,
+  Feedback,
+  FeedbackWrite,
   KnowledgeBase,
   KnowledgeBaseWrite,
   LlmAssignment,
@@ -32,6 +33,10 @@ import type {
   UserKbAccessWrite,
   UserPatch,
   WebIngestResult,
+  UatFeedbackWrite,
+  UatIdentity,
+  UatIdentityWrite,
+  UatTurn,
 } from "./types";
 
 export function createConversation(title?: string): Promise<Conversation> {
@@ -162,6 +167,33 @@ export function unassignLlm(id: string): Promise<void> {
   });
 }
 
+export function setLlmAssignmentActive(id: string, isActive: boolean): Promise<LlmAssignment> {
+  return apiFetch(apiPath("/api/v1/llm-assignments/{assignment_id}", { assignment_id: id }), {
+    method: "PATCH",
+    body: { is_active: isActive },
+  });
+}
+
+export function recordFeedback(body: FeedbackWrite): Promise<Feedback> {
+  return apiFetch("/api/v1/feedback", { method: "POST", body });
+}
+
+export function recordPublicFeedback(body: FeedbackWrite): Promise<Feedback> {
+  return apiFetch("/api/v1/public/feedback", { method: "POST", body });
+}
+
+export function getUatIdentity(): Promise<UatIdentity | null> {
+  return apiFetch("/api/v1/public/uat/identity" as ApiRequestPath);
+}
+
+export function registerUatIdentity(body: UatIdentityWrite): Promise<UatIdentity> {
+  return apiFetch("/api/v1/public/uat/identity" as ApiRequestPath, { method: "POST", body });
+}
+
+export function recordUatFeedback(body: UatFeedbackWrite): Promise<UatTurn> {
+  return apiFetch("/api/v1/public/uat/feedback" as ApiRequestPath, { method: "POST", body });
+}
+
 export function ingestWebCaptures(kbId: string): Promise<WebIngestResult> {
   return apiFetch("/api/v1/documents/web-ingest", {
     method: "POST",
@@ -220,12 +252,5 @@ export function createApiClient(body: ApiClientWrite): Promise<ApiClientWithKey>
 export function revokeApiClient(id: string): Promise<void> {
   return apiFetch<void>(apiPath("/api/v1/api-clients/{client_id}", { client_id: id }), {
     method: "DELETE",
-  });
-}
-
-export function updateConfig(body: ConfigPatchValues): Promise<ConfigSummary> {
-  return apiFetch<ConfigSummary>("/api/v1/admin/config", {
-    method: "PATCH",
-    body,
   });
 }

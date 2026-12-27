@@ -70,6 +70,7 @@ export const publicPortalLinks = {
   lda: "https://lda.gop.pk",
   privacy: "/public/privacy",
   chat: "/public/chat",
+  faqs: "/public/faqs",
   home: "/public",
   signIn: "/login",
 } as const;

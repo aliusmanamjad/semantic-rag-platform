@@ -7,6 +7,7 @@ type Document = ApiSchemas["Document"];
 type DocumentDetail = ApiSchemas["DocumentDetail"];
 type DuplicateCandidate = ApiSchemas["DuplicateCandidate"];
 type AdminStats = ApiSchemas["AdminStats"];
+type ConfigSummary = ApiSchemas["ConfigSummary"];
 type Conversation = ApiSchemas["Conversation"];
 type Message = ApiSchemas["Message"];
 type RagAnswer = ApiSchemas["RagAnswer"];
@@ -262,6 +263,21 @@ export const mockAdminStats: AdminStats = {
   recent_activity: mockAuditLogs,
 };
 
+export const mockConfig: ConfigSummary = {
+  embedding_model: "intfloat/multilingual-e5-small",
+  embedding_dim: 384,
+  chunking_strategy: "recursive_character",
+  chunk_size_chars: 1000,
+  chunk_overlap_chars: 150,
+  chunk_separators: ["\n\n", "\n", ". ", " "],
+  retrieval_top_k: 5,
+  retrieval_min_score: 0.83,
+  keyword_search_enabled: true,
+  rerank_enabled: false,
+  llm_provider: "openai_compatible",
+  llm_model: "qwen3:8b",
+};
+
 export const mockConversations: Conversation[] = [
   {
     id: "00000000-0000-4000-8000-000000000060",
@@ -304,6 +320,7 @@ export const mockRagAnswer: RagAnswer = {
   answer: "Mock answer — connect the backend for a grounded response.",
   sources: mockSources,
   evidence_level: "GROUNDED",
+  confidence: "HIGH",
   retrieval_meta: { top_k: 5, mock: true },
 };
 

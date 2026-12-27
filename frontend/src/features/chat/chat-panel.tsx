@@ -14,6 +14,7 @@ interface ChatPanelProps {
   emptyDescription: string;
   onSubmit: (question: string) => Promise<void> | void;
   onStop: () => void;
+  feedbackMode: "authenticated" | "public";
 }
 
 export function ChatPanel({
@@ -26,6 +27,7 @@ export function ChatPanel({
   emptyDescription,
   onSubmit,
   onStop,
+  feedbackMode,
 }: ChatPanelProps) {
   return (
     <section className="flex min-h-[36rem] flex-col gap-4 lg:h-full lg:min-h-0" aria-label="Chat">
@@ -43,6 +45,7 @@ export function ChatPanel({
         error={queryError}
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
+        feedbackMode={feedbackMode}
       />
       <div className="mt-auto rounded-card border bg-card p-3">
         <Composer streaming={streaming} onSubmit={onSubmit} onStop={onStop} />

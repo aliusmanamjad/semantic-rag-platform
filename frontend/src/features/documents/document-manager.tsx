@@ -24,11 +24,16 @@ const PAGE_SIZE = 20;
 
 interface Props {
   mode?: "admin" | "reviewer";
+  initialKbId?: string;
 }
 
-export function DocumentManager({ mode = "admin" }: Props = {}) {
+export function DocumentManager({ mode = "admin", initialKbId }: Props = {}) {
   const canManage = mode === "admin";
-  const [filters, setFilters] = useState<DocumentFilters>({ limit: PAGE_SIZE, offset: 0 });
+  const [filters, setFilters] = useState<DocumentFilters>(() => ({
+    limit: PAGE_SIZE,
+    offset: 0,
+    ...(initialKbId !== undefined && initialKbId !== "" ? { kb_id: initialKbId } : {}),
+  }));
   const [uploadOpen, setUploadOpen] = useState(false);
   const [scanKbId, setScanKbId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);

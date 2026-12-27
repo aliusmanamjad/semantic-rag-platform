@@ -1,5 +1,5 @@
 # B0 infrastructure only: postgres+pgvector, redis, optional ollama. API, migration, worker, beat and frontend Compose services remain unimplemented (D-031/D-052).
-name: semantic-rag
+name: lda-chatbot
 services:
   postgres:
     image: pgvector/pgvector:pg16          # TODO(Phase 10): pin exact tag/digest

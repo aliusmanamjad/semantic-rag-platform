@@ -30,15 +30,26 @@ from app.services.conversations import ConversationService
 from app.services.document_actions import DocumentLifecycleService
 from app.services.document_attention import DocumentAttentionService
 from app.services.duplicates import DuplicateService
+from app.services.faq_cache import FaqService, SemanticCache
+from app.services.feedback import FeedbackService
 from app.services.llm_registry import LlmRegistryService, LlmResolver
 from app.services.ops import ReadinessService
 from app.services.public_chat import PublicChatStore
 from app.services.public_sessions import PublicSessionService
+from app.services.reranker_provider import CrossEncoderReranker
 from app.services.retrieval import RetrievalService
+from app.services.uat import UatService
 from app.services.web_captures import WebCaptureService
 from app.services.web_ingest import WebCorpusIngestor
 from rag.domain.errors import ForbiddenError, UnauthorizedError
-from rag.ports import EmbeddingProvider, FileStore, LlmProvider, LocalFileStore, ProcessingQueue
+from rag.ports import (
+    EmbeddingProvider,
+    FileStore,
+    LlmProvider,
+    LocalFileStore,
+    ProcessingQueue,
+    Reranker,
+)
 from rag.services import create_answer_service
 from rag.services.answer import AnswerService as RagAnswerService
 
@@ -71,8 +82,18 @@ def retrieval_service_dependency(
     request: Request,
     factory: Annotated[sessionmaker[Session], Depends(session_factory_dependency)],
     provider: Annotated[EmbeddingProvider, Depends(embedding_provider_dependency)],
+    reranker: Annotated[Reranker | None, Depends(reranker_service_dependency)],
 ) -> RetrievalService:
-    return RetrievalService(request.app.state.settings, factory, provider)
+    return RetrievalService(request.app.state.settings, factory, provider, reranker=reranker)
+
+
+def reranker_service_dependency(request: Request) -> Reranker | None:
+    settings: Settings = request.app.state.settings
+    if not settings.rerank_enabled:
+        return None
+    return CrossEncoderReranker(
+        settings.rerank_model, settings.embedding_device, settings.rerank_min_score
+    )
 
 
 def readiness_service_dependency(request: Request) -> ReadinessService:
@@ -318,9 +339,36 @@ def chat_service_dependency(
     retrieval: Annotated[RetrievalService, Depends(retrieval_service_dependency)],
     answers: AnswerServiceDep,
     resolver: Annotated[LlmResolver, Depends(llm_resolver_dependency)],
+    cache: Annotated[SemanticCache | None, Depends(semantic_cache_dependency)],
 ) -> ChatService:
     store: PublicChatStore = request.app.state.public_chat_store
-    return ChatService(request.app.state.settings, factory, retrieval, answers, store, resolver)
+    return ChatService(
+        request.app.state.settings, factory, retrieval, answers, store, resolver, cache
+    )
+
+
+def semantic_cache_dependency(
+    request: Request,
+    provider: Annotated[EmbeddingProvider, Depends(embedding_provider_dependency)],
+) -> SemanticCache | None:
+    settings: Settings = request.app.state.settings
+    if not settings.semantic_cache_enabled:
+        return None
+    return SemanticCache(request.app.state.redis, settings, provider)
+
+
+def faq_service_dependency(request: Request, session: SessionDep) -> FaqService:
+    return FaqService(session, request.app.state.settings)
+
+
+def feedback_service_dependency(session: SessionDep) -> FeedbackService:
+    return FeedbackService(session)
+
+
+def uat_service_dependency(
+    factory: Annotated[sessionmaker[Session], Depends(session_factory_dependency)],
+) -> UatService:
+    return UatService(factory)
 
 
 def llm_registry_service_dependency(session: SessionDep) -> LlmRegistryService:

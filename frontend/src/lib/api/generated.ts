@@ -406,7 +406,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active RAG pipeline configuration (read-only, no secrets) */
+        /** Effective RAG pipeline configuration (read-only, no secrets) */
         get: operations["getAdminConfig"];
         put?: never;
         post?: never;
@@ -576,7 +576,8 @@ export interface paths {
         delete: operations["unassignLlm"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Activate or shadow a model assignment */
+        patch: operations["setLlmAssignmentActive"];
         trace?: never;
     };
     "/api/v1/audit-logs": {
@@ -689,6 +690,58 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["publicChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/faqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repeated questions with their latest answer */
+        get: operations["listPublicFaqs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recorded feedback */
+        get: operations["listFeedback"];
+        put?: never;
+        /** Record feedback on an answer */
+        post: operations["recordFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record feedback on a public answer */
+        post: operations["recordPublicFeedback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -854,6 +907,16 @@ export interface components {
             total: number;
             limit: number;
             offset: number;
+            summary?: components["schemas"]["ChunkSummary"];
+        };
+        ChunkSummary: {
+            total: number;
+            total_chars: number;
+            average_chars: number;
+            min_chars: number;
+            max_chars: number;
+            page_start?: number | null;
+            page_end?: number | null;
         };
         WebCaptureDocument: {
             filename: string;
@@ -1045,10 +1108,16 @@ export interface components {
         ConfigSummary: {
             embedding_model: string;
             embedding_dim: number;
+            /** @description Implemented chunking algorithm identifier (currently recursive_character). */
+            chunking_strategy: string;
             chunk_size_chars: number;
             chunk_overlap_chars: number;
+            /** @description Ordered separators used by recursive splitting before hard character fallback. */
+            chunk_separators: string[];
             retrieval_top_k: number;
             retrieval_min_score: number;
+            keyword_search_enabled: boolean;
+            rerank_enabled: boolean;
             llm_provider: string;
             llm_model: string;
         };
@@ -1141,6 +1210,10 @@ export interface components {
             role: "admin" | "reviewer" | "user" | "public" | "api";
             /** Format: uuid */
             kb_id?: string | null;
+            is_active: boolean;
+        };
+        LlmAssignmentPatch: {
+            is_active: boolean;
         };
         LlmAssignmentWrite: {
             /** Format: uuid */
@@ -1149,6 +1222,48 @@ export interface components {
             role: "admin" | "reviewer" | "user" | "public" | "api";
             /** Format: uuid */
             kb_id?: string | null;
+        };
+        Faq: {
+            /** Format: uuid */
+            id: string;
+            question: string;
+            answer: string;
+            sources?: {
+                [key: string]: unknown;
+            }[];
+            hit_count: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Feedback: {
+            /** Format: uuid */
+            id: string;
+            message_ref: string;
+            question: string;
+            answer: string;
+            /** @enum {string} */
+            verdict: "approved" | "disapproved";
+            comment?: string | null;
+            /** Format: uuid */
+            actor_user_id?: string | null;
+            /** Format: uuid */
+            public_session_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FeedbackWrite: {
+            message_ref: string;
+            question: string;
+            answer: string;
+            /** @enum {string} */
+            verdict: "approved" | "disapproved";
+            comment?: string | null;
+        };
+        FeedbackPage: {
+            items: components["schemas"]["Feedback"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         UserPage: {
             items: components["schemas"]["User"][];
@@ -1208,6 +1323,8 @@ export interface components {
             sources: components["schemas"]["Source"][];
             /** @enum {string} */
             evidence_level: "GROUNDED" | "UNCERTAIN" | "NO_EVIDENCE";
+            /** @enum {string} */
+            confidence: "HIGH" | "MEDIUM" | "LOW";
             retrieval_meta?: {
                 top_k?: number;
                 mock?: boolean;
@@ -2071,7 +2188,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active configuration */
+            /** @description Effective read-only configuration */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2390,6 +2507,34 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    setLlmAssignmentActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmAssignmentPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmAssignment"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listAuditLogs: {
         parameters: {
             query?: {
@@ -2620,6 +2765,100 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+        };
+    };
+    listPublicFaqs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description FAQs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Faq"][];
+                };
+            };
+        };
+    };
+    listFeedback: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feedback page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackWrite"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    recordPublicFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackWrite"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
         };
     };
     listApiClients: {

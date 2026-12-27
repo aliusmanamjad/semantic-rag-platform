@@ -103,7 +103,13 @@ def test_lda_answer_quality() -> None:
     unanswerable = 0
     no_evidence = 0
 
-    with httpx.Client(base_url=base_url, timeout=180.0) as client:
+    with httpx.Client(
+        base_url=base_url,
+        timeout=180.0,
+        # Cookie-authenticated unsafe requests must carry a same-origin
+        # Origin header, exactly like the browser does.
+        headers={"Origin": base_url},
+    ) as client:
         _login(client)
         for case in cases:
             final = _ask(client, str(case["question"]))

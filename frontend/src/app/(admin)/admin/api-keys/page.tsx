@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { ApiKeyManager } from "@/features/api-keys/api-key-manager";
 
-export const metadata: Metadata = { title: "API keys — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "API keys — LDA_CHATBOT" };
 
 export default function ApiKeysPage() {
   return (

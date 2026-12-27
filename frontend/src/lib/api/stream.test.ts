@@ -57,6 +57,7 @@ describe("streamSse", () => {
             answer: "Grounded answer",
             sources: [source],
             evidence_level: "GROUNDED",
+            confidence: "HIGH",
             retrieval_meta: { top_k: 5, mock: true },
           },
         }),
@@ -72,7 +73,9 @@ describe("streamSse", () => {
     });
 
     expect(events.map((event) => event.type)).toEqual(["token", "sources", "done", "error"]);
-    expect(events[2]).toMatchObject({ answer: { evidence_level: "GROUNDED" } });
+    expect(events[2]).toMatchObject({
+      answer: { evidence_level: "GROUNDED", confidence: "HIGH" },
+    });
   });
 
   it("rejects malformed JSON with a typed error", async () => {
@@ -99,7 +102,12 @@ describe("streamSse", () => {
         JSON.stringify({ type: "token", delta: "first" }),
         JSON.stringify({
           type: "done",
-          answer: { answer: "first", sources: [], evidence_level: "NO_EVIDENCE" },
+          answer: {
+            answer: "first",
+            sources: [],
+            evidence_level: "NO_EVIDENCE",
+            confidence: "LOW",
+          },
         }),
         JSON.stringify({ type: "token", delta: "should-not-arrive" }),
       ]),

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { LoadingState } from "@/components/layout/states";
 import { LoginForm } from "@/features/auth/login-form";
 
-export const metadata: Metadata = { title: "Sign in — Semantic RAG Platform" };
+export const metadata: Metadata = { title: "Sign in — LDA_CHATBOT" };
 
 export default function LoginPage() {
   return (

@@ -9,13 +9,12 @@ from app.db.base import Base, TimestampMixin
 
 
 class ConfigOverride(TimestampMixin, Base):
-    """Admin-persisted overrides for runtime RAG configuration.
+    """Legacy persisted RAG configuration overrides.
 
-    Values stored here take precedence over environment-backed settings for the
-    keys they cover. Only a small, safe subset of configuration is overridable
-    at runtime: chunk size, chunk overlap, and retrieval top-k. Embedding model
-    and dimension are intentionally excluded because they are baked into the
-    vector column type at import time and require a migration plus reprocessing.
+    Effective chunking, retrieval and embedding values now come only from
+    environment-backed Settings, and the ineffective write endpoint has been
+    removed. This table is retained until a future schema decision authorizes
+    dropping it; no runtime read or write path uses it.
     """
 
     __tablename__ = "config_overrides"

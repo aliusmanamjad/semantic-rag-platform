@@ -13,6 +13,12 @@ class EvidenceLevel(StrEnum):
     NO_EVIDENCE = "NO_EVIDENCE"
 
 
+class ConfidenceLevel(StrEnum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+
+
 class ChatRole(StrEnum):
     USER = "user"
     ASSISTANT = "assistant"
@@ -44,6 +50,7 @@ class RagAnswer:
     answer: str
     sources: tuple[AnswerSource, ...]
     evidence_level: EvidenceLevel
+    confidence: ConfidenceLevel
     retrieval_meta: dict[str, object] = field(default_factory=dict)
 
 
@@ -67,6 +74,11 @@ class AnswerConfig:
     context_max_chars: int
     history_turns: int
     rewrite_enabled: bool
+    strict_citations: bool = True
+    citation_support_threshold: float = 0.3
+    critique_enabled: bool = False
+    critique_prompt: str = ""
+    review_max_loops: int = 1
 
 
 __all__ = [
@@ -74,6 +86,7 @@ __all__ = [
     "AnswerSource",
     "ChatRole",
     "ChatTurn",
+    "ConfidenceLevel",
     "EvidenceLevel",
     "RagAnswer",
     "RagEvent",

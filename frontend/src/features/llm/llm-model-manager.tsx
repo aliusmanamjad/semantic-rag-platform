@@ -172,8 +172,8 @@ export function LlmModelManager() {
           <CardTitle className="text-base">Assignments</CardTitle>
           <CardDescription className="text-xs">
             A knowledge-base assignment wins over the role default when the retrieved evidence comes
-            from that knowledge base. Several models may serve the same role or KB - the most
-            recently assigned one wins.
+            from that knowledge base. Several models may serve the same role or KB: exactly one is
+            Active and answers; the others are Shadowed and can be activated with one click.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -246,6 +246,31 @@ export function LlmModelManager() {
                   <span className="truncate text-muted-foreground">
                     {modelName(item.llm_model_id)}
                   </span>
+                  {item.is_active ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      aria-pressed
+                      title="Click to shadow this assignment"
+                      disabled={registry.mutating}
+                      onClick={() => void registry.setActive(item.id, false)}
+                    >
+                      Active
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={false}
+                      title="Click to make this assignment active"
+                      disabled={registry.mutating}
+                      onClick={() => void registry.setActive(item.id, true)}
+                    >
+                      Shadowed
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"

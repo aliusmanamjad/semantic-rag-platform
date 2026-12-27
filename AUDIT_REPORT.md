@@ -94,7 +94,7 @@ The owner authorized initializing Git and supplied the remote URL. A local repos
 
 | Item | Recorded value |
 |---|---|
-| Repository | `D:\pythonExcercises\Sementic_RAG_PLATFORM\semantic-rag-platform` (`.git` present) |
+| Repository | `D:\pythonExcercises\Sementic_RAG_PLATFORM\LDA_CHATBOT` (`.git` present) |
 | Remote | `origin` → `https://github.com/aliusmanamjad/lda-AI` |
 | Baseline commit | `e905a51` (`docs: record pushed git baseline`), also on `origin/main` |
 | Working branch | `s0/baseline` (created from `main @ e905a51`) |

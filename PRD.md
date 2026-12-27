@@ -1,4 +1,4 @@
-# PRD — Semantic RAG Platform
+# PRD — LDA_CHATBOT
 v0.1 · Draft for approval · Terse by design. Priority: **M** MVP-mandatory · **S** MVP-if-time · **F** future. Unresolved items: §22 (never assumed).
 
 ## 1. Vision
@@ -35,6 +35,10 @@ Enforced in the backend on every route (NFR-SEC-01). Reviewers share the admin r
 | FR-ADM-01 | Dashboard stats: total/indexed/pending docs, OCR-required, duplicate candidates, failed jobs, chunks, embeddings, recent activity | M |
 | FR-ADM-02 | User management: list, change role, deactivate | M |
 | FR-ADM-03 | Audit log for admin actions (upload, scan, review, reprocess, role change, key create/revoke); reviewers read the same log | M |
+
+**KB navigation note (2026-12-25):** clicking a knowledge-base name or document count on `/admin/knowledge-bases` opens `/admin/documents?kb_id=<id>` with the document-library KB filter preselected, showing that knowledge base's documents (D-081).
+
+**Effective configuration display note (2026-12-25):** `/admin/embedding-chunk-config` is read-only and reports the effective pipeline configuration actually applied by indexing and retrieval from environment-backed `Settings`: the implemented `recursive_character` chunking strategy, chunk size/overlap, ordered separators, embedding model/dimension, retrieval top-K/min score, keyword-search and rerank flags, and LLM provider/model. There are no edit controls and no runtime config override path; `GET /api/v1/admin/config` backs the display and `PATCH /api/v1/admin/config` is removed (D-083). Admin-editable configuration proposals FR-CFG-01/FR-CFG-02 remain proposed and unapproved; the legacy `config_overrides` table is retained unused pending a migration decision.
 
 ## 7. Non-functional requirements
 | ID | Requirement | Pri |
@@ -92,7 +96,7 @@ Inputs: admin upload or inbox folder. Flow: DISCOVERED → VALIDATING → EXTRAC
 | FR-RAG-04 | Retrieval: top-k, similarity threshold, filters (KB, document, access level, status) | M |
 | FR-RAG-05 | Only INDEXED active versions retrievable | M |
 | FR-RAG-06 | Answers use retrieved context only; insufficient evidence → uncertainty response without inventing facts | M |
-| FR-RAG-07 | Structured response: answer, sources (document name, page, chunk ID, score), retrieval metadata, evidence indicator | M |
+| FR-RAG-07 | Structured response: answer, sources (document name, page, chunk ID, score), retrieval metadata, evidence indicator, confidence level | M |
 | FR-RAG-08 | Prompt-injection defence: retrieved text treated as untrusted data; prompts/credentials never exposed | M |
 | FR-RAG-09 | LLM provider interface; Ollama and OpenAI-compatible supported via config | M |
 | FR-RAG-10 | Standalone-question rewrite from chat history for follow-ups | S |
@@ -116,6 +120,10 @@ Inputs: admin upload or inbox folder. Flow: DISCOVERED → VALIDATING → EXTRAC
 **Public portal note (2026-12-14):** Sprint 2 adds the `/public` LDA landing page, `/public/privacy` notice and suggested questions on `/public/chat`, reusing the premium shell with controlled brand tokens (D-079). The portal exposes no administration or reviewer controls. Public chat remains public-KB-only and keeps session-scoped in-memory history; an API test proves that a private-only corpus returns `NO_EVIDENCE` without calling the model. Provisioning the LDA corpus into a public knowledge base remains a deployment step.
 
 **B7 implementation note (2026-11-29):** FR-CHT-01…04 land here. Conversation CRUD and paged messages are owner-scoped in SQL; each turn is persisted with monotonic timestamps and an answer source snapshot. SSE frames use the contract literals `token`/`sources`/`done`/`error` (D-028); an LLM error streams `error` and persists an `INCOMPLETE` assistant message, as does client disconnect. Public chat is config-gated, Redis rate-limited, resolves a hashed `pubsid` session, reads public KBs only and keeps a process-local transcript for the active session (D-027/D-029). API clients use hashed `X-API-Key` values with explicit KB grants enforced in SQL; no DB transaction spans an LLM call (D-050).
+
+**Chat answer rendering note (2026-12-25):** Assistant answers render as structured WhatsApp-style chat Markdown: headings, paragraphs, nested/ordered lists, GFM tables, and accessible fenced chart (horizontal bars) and flow (vertical steps) blocks. Inline chunk markers stay in stored content for provenance and grounding validation but are stripped from visible prose; sources are listed once per document with unique sorted pages (`p.`/`pp.`) and accessible `Source: <doc>, page/pages ...` labels. Prompts request a citation on every factual sentence, list item, table row, chart bar and flow step, and grounding treats Markdown structure as layout rather than uncited claims so strict pruning preserves formatting (D-080).
+
+**Public-chat confidence note (2026-12-25):** `RagAnswer` and the SSE `done` contract carry `confidence` (`HIGH`/`MEDIUM`/`LOW`) derived from the grounding verification: `HIGH` for fully grounded answers, `MEDIUM` for uncertain answers with at least one supported sentence, and `LOW` for no evidence, unsupported/uncited answers, empty output or extractive fallbacks; cached answers are `HIGH` because only grounded answers are cached. Each assistant message shows a visible `Confidence: High|Medium|Low` badge color-coded with the design-token `success`/`warning`/`destructive` variants beside the evidence badge, so color is never the only cue (D-082).
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-AUTH-01 | Register, login, logout, `me` | M |

@@ -64,8 +64,8 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://localhost:6379/2"
 
     jwt_secret: str = Field(min_length=32)
-    jwt_audience: str = "semantic-rag-api"
-    jwt_issuer: str = "semantic-rag-platform"
+    jwt_audience: str = "lda-chatbot-api"
+    jwt_issuer: str = "LDA_CHATBOT"
     access_token_ttl_min: int = Field(default=15, gt=0)
     refresh_token_ttl_days: int = Field(default=14, gt=0)
     public_session_ttl_hours: int = Field(default=24, gt=0)
@@ -126,6 +126,23 @@ class Settings(BaseSettings):
 
     retrieval_top_k: int = Field(default=5, gt=0)
     retrieval_min_score: float = Field(default=0.83, ge=0, le=1)
+    keyword_search_enabled: bool = True
+    # Per-question top_k/min_score tuning for short, vague and very long questions.
+    adaptive_retrieval_enabled: bool = False
+    rerank_enabled: bool = False
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    rerank_top_n: int = Field(default=5, gt=0)
+    # Cross-encoder logit floor: below it the evidence is considered unrelated.
+    rerank_min_score: float = 0.0
+    # Semicolon-separated synonym groups, members pipe-separated, e.g.
+    # "pergola|paragola|pargola;sunshade|sun shade|chhajja". Used to widen both
+    # the lexical and the embedding query; empty disables expansion.
+    query_synonyms: str = ""
+    # Per-question fan-out: the question plus its 'or' alternatives and a
+    # stopword-free variant are retrieved independently and fused (RRF).
+    retrieval_fanout_max: int = Field(default=4, gt=0)
+    # Candidate depth kept for the reranker; only used when RERANK_ENABLED.
+    retrieval_recall_k: int = Field(default=50, gt=0)
     hnsw_ef_search: int = Field(default=64, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
     chat_history_turns: int = Field(default=6, ge=0)
@@ -145,6 +162,13 @@ class Settings(BaseSettings):
 
     rag_prompt_version: str = Field(default="v1", min_length=1)
     rag_followup_rewrite_enabled: bool = True
+    # Strict guardrails: drop uncited or unsupported sentences from the answer.
+    rag_strict_citations: bool = True
+    rag_citation_support_threshold: float = Field(default=0.3, ge=0, le=1)
+    # Multi-step critique & revision: draft, re-check against the evidence, revise.
+    rag_critique_enabled: bool = False
+    # Temporary UAT/presentation: bounded self-review loop (1 draft + up to N revisions).
+    rag_review_max_loops: int = Field(default=1, ge=1, le=3)
     chat_default_title: str = Field(default="New chat", min_length=1)
     chat_title_max_chars: int = Field(default=60, gt=0)
     chat_max_question_chars: int = Field(default=8_000, gt=0)
@@ -153,6 +177,13 @@ class Settings(BaseSettings):
     public_chat_enabled: bool = False
     # Comma-separated KB ids the public chatbot may read; empty = every public KB.
     public_chat_kb_ids: str = ""
+    # Repeated questions become FAQs once asked this many times.
+    faq_min_hits: int = Field(default=3, ge=1)
+    # Semantic answer cache (Redis); entries are scoped to the exact evidence set.
+    semantic_cache_enabled: bool = True
+    semantic_cache_threshold: float = Field(default=0.95, ge=0, le=1)
+    semantic_cache_max_entries: int = Field(default=200, gt=0)
+    semantic_cache_ttl_sec: int = Field(default=86_400, gt=0)
     public_rate_limit: str = "10/minute"
     auth_rate_limit: str = "5/minute"
     api_rate_limit: str = "60/minute"
@@ -307,7 +338,21 @@ class Settings(BaseSettings):
             context_max_chars=self.context_max_chars,
             history_turns=self.chat_history_turns,
             rewrite_enabled=self.rag_followup_rewrite_enabled,
+            strict_citations=self.rag_strict_citations,
+            citation_support_threshold=self.rag_citation_support_threshold,
+            critique_enabled=self.rag_critique_enabled,
+            critique_prompt=load_prompt(f"revise-{version}.txt"),
+            review_max_loops=self.rag_review_max_loops,
         )
+
+    @property
+    def query_synonym_groups(self) -> tuple[tuple[str, ...], ...]:
+        groups: list[tuple[str, ...]] = []
+        for group in self.query_synonyms.split(";"):
+            members = tuple(member.strip() for member in group.split("|") if member.strip())
+            if len(members) > 1:
+                groups.append(members)
+        return tuple(groups)
 
     @property
     def cors_origin_list(self) -> tuple[str, ...]:

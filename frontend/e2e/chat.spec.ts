@@ -29,6 +29,7 @@ test("mock chat streams an answer with citations and a derived title", async ({ 
   const answer = page.getByRole("article", { name: "Assistant message" });
   await expect(answer).toContainText("Mock answer to");
   await expect(answer.getByText("Grounded", { exact: true })).toBeVisible();
+  await expect(answer.getByText("Confidence: High")).toBeVisible();
   await expect(answer.getByLabel("Source: getting-started.pdf, page 2")).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Conversations" }).getByText("How do I get started?"),

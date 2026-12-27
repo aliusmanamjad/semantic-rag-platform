@@ -44,6 +44,8 @@ class LlmAssignmentRead(BaseModel):
     llm_model_id: uuid.UUID
     role: LlmRole
     kb_id: uuid.UUID | None = None
+    # Exactly one assignment per (role, KB) is active: it answers the chat.
+    is_active: bool = True
 
 
 class LlmAssignmentWrite(BaseModel):
@@ -52,7 +54,12 @@ class LlmAssignmentWrite(BaseModel):
     kb_id: uuid.UUID | None = None
 
 
+class LlmAssignmentPatch(BaseModel):
+    is_active: bool
+
+
 __all__ = [
+    "LlmAssignmentPatch",
     "LlmAssignmentRead",
     "LlmAssignmentWrite",
     "LlmKind",

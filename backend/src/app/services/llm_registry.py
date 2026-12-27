@@ -91,7 +91,13 @@ class LlmRegistryService:
 
     def assignments(self) -> list[LlmAssignmentRead]:
         rows = self._session.scalars(
-            select(LlmAssignment).order_by(LlmAssignment.role, LlmAssignment.kb_id)
+            select(LlmAssignment).order_by(
+                LlmAssignment.role,
+                LlmAssignment.kb_id,
+                LlmAssignment.is_active.desc(),
+                LlmAssignment.updated_at.desc(),
+                LlmAssignment.id.desc(),
+            )
         ).all()
         return [_assignment(row) for row in rows]
 
@@ -112,13 +118,49 @@ class LlmRegistryService:
         row = self._session.scalar(statement)
         if row is None:
             row = LlmAssignment(
-                role=payload.role, kb_id=payload.kb_id, llm_model_id=payload.llm_model_id
+                role=payload.role,
+                kb_id=payload.kb_id,
+                llm_model_id=payload.llm_model_id,
+                is_active=False,
             )
             self._session.add(row)
+            self._session.flush()
         row.updated_by = actor_id
+        self._activate(row)
         self._session.commit()
         self._session.refresh(row)
         return _assignment(row)
+
+    def set_active(
+        self, assignment_id: uuid.UUID, is_active: bool, actor_id: uuid.UUID
+    ) -> LlmAssignmentRead:
+        """Toggle an assignment; activating one shadows the rest of its group."""
+        row = self._session.get(LlmAssignment, assignment_id)
+        if row is None:
+            raise NotFoundError("Assignment not found.")
+        row.updated_by = actor_id
+        if is_active:
+            self._activate(row)
+        else:
+            row.is_active = False
+        self._session.commit()
+        self._session.refresh(row)
+        return _assignment(row)
+
+    def _activate(self, row: LlmAssignment) -> None:
+        """Make `row` the only active assignment of its (role, KB) group."""
+        siblings = select(LlmAssignment).where(
+            LlmAssignment.role == row.role,
+            LlmAssignment.id != row.id,
+            LlmAssignment.is_active.is_(True),
+            LlmAssignment.kb_id.is_(None)
+            if row.kb_id is None
+            else LlmAssignment.kb_id == row.kb_id,
+        )
+        for sibling in self._session.scalars(siblings).all():
+            sibling.is_active = False
+        self._session.flush()
+        row.is_active = True
 
     def unassign(self, assignment_id: uuid.UUID, actor_id: uuid.UUID) -> None:
         _ = actor_id
@@ -198,22 +240,21 @@ def role_for(context: AccessContext) -> str | None:
 
 
 def resolve_model(session: Session, role: str, kb_ids: set[uuid.UUID]) -> LlmModel | None:
-    """Return the model for `role`, preferring an exact KB match over the default.
+    """Return the active model for `role`, preferring an exact KB match.
 
-    Several models may legitimately serve the same role/KB pair, so the most
-    recently updated assignment wins - deterministically.
+    Only active assignments compete; the newest one is a defensive tiebreak in
+    case legacy rows predate the active-assignment uniqueness.
     """
     rows = session.scalars(
         select(LlmAssignment).where(
             LlmAssignment.role == role,
+            LlmAssignment.is_active.is_(True),
             or_(LlmAssignment.kb_id.is_(None), LlmAssignment.kb_id.in_(kb_ids)),
         )
     ).all()
     newest_first = sorted(rows, key=lambda row: (row.updated_at, str(row.id)), reverse=True)
     exact = [row for row in newest_first if row.kb_id is not None]
-    chosen = exact[0] if exact else next(
-        (row for row in newest_first if row.kb_id is None), None
-    )
+    chosen = exact[0] if exact else next((row for row in newest_first if row.kb_id is None), None)
     return session.get(LlmModel, chosen.llm_model_id) if chosen is not None else None
 
 
@@ -236,6 +277,7 @@ def _assignment(row: LlmAssignment) -> LlmAssignmentRead:
         llm_model_id=row.llm_model_id,
         role=cast(LlmRole, row.role),
         kb_id=row.kb_id,
+        is_active=row.is_active,
     )
 
 

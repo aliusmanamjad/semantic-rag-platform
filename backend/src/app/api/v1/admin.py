@@ -14,7 +14,6 @@ from app.api.deps import (
 from app.schemas.admin import (
     AdminStats,
     AuditLogPage,
-    ConfigPatch,
     ConfigSummary,
     UserKbAccessRead,
     UserKbAccessWrite,
@@ -42,25 +41,11 @@ def get_admin_stats(reviewer: ReviewerDep, service: ServiceDep) -> AdminStats:
 @router.get(
     "/admin/config",
     response_model=ConfigSummary,
-    summary="Active RAG pipeline configuration",
+    summary="Effective RAG pipeline configuration (read-only)",
 )
 def get_config(reviewer: ReviewerDep, service: ServiceDep) -> ConfigSummary:
     _ = reviewer
     return service.config_summary()
-
-
-@router.patch(
-    "/admin/config",
-    response_model=ConfigSummary,
-    summary="Update RAG configuration (administrators only)",
-)
-def update_config(
-    patch: ConfigPatch,
-    admin: AdminDep,
-    service: ServiceDep,
-) -> ConfigSummary:
-    _ = admin
-    return service.update_config_overrides(patch, admin.id)
 
 
 @router.get("/users", response_model=UserPage, summary="List users")

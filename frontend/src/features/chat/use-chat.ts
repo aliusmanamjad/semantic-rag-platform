@@ -90,6 +90,7 @@ export function useChat({ mode, conversationId, onDone }: UseChatOptions) {
             content: event.answer.answer,
             sources: event.answer.sources,
             evidenceLevel: event.answer.evidence_level,
+            confidence: event.answer.confidence,
             status: "complete",
           })),
         );
@@ -136,12 +137,14 @@ export function useChat({ mode, conversationId, onDone }: UseChatOptions) {
     streamingRef.current = true;
 
     const stream = mode === "public" ? publicChat : ragChat;
+    const messageRef = next[next.length - 1]?.id;
     try {
       await stream(
         {
           question,
           conversation_id: mode === "authenticated" ? (activeId ?? null) : undefined,
-        },
+          ...(mode === "public" && messageRef ? { message_ref: messageRef } : {}),
+        } as Parameters<typeof stream>[0],
         (event) => handleEvent(event, state),
         controller.signal,
       );

@@ -44,6 +44,12 @@ class PublicSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         DateTime(timezone=True), nullable=False, index=True
     )
     created_ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Temporary presentation/UAT identity (remove after head approval).
+    uat_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    uat_contact: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    uat_registered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class ApiClient(UUIDPrimaryKeyMixin, TimestampMixin, Base):

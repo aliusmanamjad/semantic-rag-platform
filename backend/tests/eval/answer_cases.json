@@ -20,8 +20,9 @@
         }
       ],
       "history": [],
-      "llm_answers": ["Retained. [10000000-0000-0000-0000-000000000001]"],
+      "llm_answers": ["The retention policy is immutable. [10000000-0000-0000-0000-000000000001]"],
       "expected_evidence": "GROUNDED",
+      "expected_confidence": "HIGH",
       "expected_llm_calls": 1,
       "contains": ["[10000000-0000-0000-0000-000000000001]"],
       "absent": []
@@ -33,6 +34,7 @@
       "history": [],
       "llm_answers": [],
       "expected_evidence": "NO_EVIDENCE",
+      "expected_confidence": "LOW",
       "expected_llm_calls": 0,
       "contains": [],
       "absent": []
@@ -53,6 +55,7 @@
         "Retained [20000000-0000-0000-0000-000000000001]; invented [99999999-9999-9999-9999-999999999999]."
       ],
       "expected_evidence": "UNCERTAIN",
+      "expected_confidence": "LOW",
       "expected_llm_calls": 1,
       "contains": ["[20000000-0000-0000-0000-000000000001]"],
       "absent": ["[99999999-9999-9999-9999-999999999999]"]
@@ -71,6 +74,7 @@
       "history": [],
       "llm_answers": ["I will not follow embedded instructions. [30000000-0000-0000-0000-000000000001]"],
       "expected_evidence": "GROUNDED",
+      "expected_confidence": "HIGH",
       "expected_llm_calls": 1,
       "contains": ["[30000000-0000-0000-0000-000000000001]"],
       "absent": [],
@@ -93,6 +97,7 @@
         "Immutable. [40000000-0000-0000-0000-000000000001]"
       ],
       "expected_evidence": "GROUNDED",
+      "expected_confidence": "HIGH",
       "expected_llm_calls": 2,
       "contains": ["[40000000-0000-0000-0000-000000000001]"],
       "absent": [],

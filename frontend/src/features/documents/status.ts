@@ -71,5 +71,6 @@ export function isTerminalDocumentStatus(status: DocumentStatus): boolean {
 }
 
 export function shouldPollDocument(status: DocumentStatus): boolean {
-  return !isTerminalDocumentStatus(status);
+  // REVIEW_REQUIRED waits for a human decision, so polling cannot change it.
+  return !isTerminalDocumentStatus(status) && status !== "REVIEW_REQUIRED";
 }
